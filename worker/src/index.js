@@ -33,11 +33,25 @@ async function alertOwner(env, { orderRef, email, error }) {
   ]);
 }
 
-function corsHeaders(env) {
+/* ALLOWED_ORIGIN may list several sites, comma-separated (e.g. StarLight and Medusa
+   both use this one worker). A browser only accepts a single origin in the CORS
+   header, so we echo back the caller's Origin when it is on the list, and fall
+   back to the first listed site otherwise (which the browser will then block). */
+function corsHeaders(env, request) {
+  const allowed = String(env.ALLOWED_ORIGIN || "*")
+    .split(",")
+    .map((o) => o.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+  const origin = request ? request.headers.get("Origin") : null;
+  let allowOrigin;
+  if (!allowed.length || allowed.includes("*")) allowOrigin = "*";
+  else if (origin && allowed.includes(origin)) allowOrigin = origin;
+  else allowOrigin = allowed[0];
   return {
-    "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN || "*",
+    "Access-Control-Allow-Origin": allowOrigin,
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
+    "Vary": "Origin",
   };
 }
 
@@ -46,7 +60,7 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "OPTIONS") {
-      return new Response(null, { headers: corsHeaders(env) });
+      return new Response(null, { headers: corsHeaders(env, request) });
     }
 
     if (url.pathname === "/prepare" && request.method === "POST") {
@@ -58,7 +72,7 @@ export default {
     }
 
     if (url.pathname === "/status" && request.method === "GET") {
-      return handleStatus(url, env);
+      return handleStatus(url, env, request);
     }
 
     if (url.pathname === "/admin/resend" && (request.method === "POST" || request.method === "GET")) {
@@ -100,7 +114,7 @@ export default {
    Link URL can't carry the full chart JSON directly, and we never want birth data
    sitting in a URL or a Stripe field anyway. */
 async function handlePrepare(request, env) {
-  const headers = { ...corsHeaders(env), "Content-Type": "application/json" };
+  const headers = { ...corsHeaders(env, request), "Content-Type": "application/json" };
   let payload;
   try {
     payload = await request.json();
@@ -156,8 +170,8 @@ async function handleAdminCreatePaidOrder(request, env) {
 /* A lightweight, privacy-safe status check the success page can poll using only the
    Stripe Checkout Session ID (which Stripe substitutes into the redirect URL) — it
    never returns birth data or the chart payload, only the fulfillment status. */
-async function handleStatus(url, env) {
-  const headers = { ...corsHeaders(env), "Content-Type": "application/json" };
+async function handleStatus(url, env, request) {
+  const headers = { ...corsHeaders(env, request), "Content-Type": "application/json" };
   const sessionId = url.searchParams.get("session_id");
   if (!sessionId) {
     return new Response(JSON.stringify({ error: "session_id is required" }), { status: 400, headers });
