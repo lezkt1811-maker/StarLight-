@@ -328,9 +328,14 @@ async function handleAdminLog(url, env) {
   const showAll = url.searchParams.get("all") === "1";
   const ownEmail = (env.CONTACT_EMAIL || "").toLowerCase();
   const hiddenCount = ownEmail ? orders.filter((o) => (o.customerEmail || "").toLowerCase() === ownEmail).length : 0;
-  const visibleOrders = showAll || !ownEmail ? orders : orders.filter((o) => (o.customerEmail || "").toLowerCase() !== ownEmail);
+  // Someone who clicked "buy" but never finished paying in Stripe leaves a PREPARED
+  // order behind. Those aren't sales, so they're hidden by default too (?all=1 shows them).
+  const isOwn = (o) => ownEmail && (o.customerEmail || "").toLowerCase() === ownEmail;
+  const isUnpaid = (o) => o.status === STATUS.PREPARED;
+  const unpaidCount = orders.filter(isUnpaid).length;
+  const visibleOrders = showAll ? orders : orders.filter((o) => !isOwn(o) && !isUnpaid(o));
 
-  return new Response(renderAdminLogHtml(visibleOrders, token, { showAll, hiddenCount, hasOwnEmail: !!ownEmail }), {
+  return new Response(renderAdminLogHtml(visibleOrders, token, { showAll, hiddenCount, unpaidCount, hasOwnEmail: !!ownEmail }), {
     status: 200,
     headers: { "Content-Type": "text/html; charset=utf-8" },
   });
@@ -385,7 +390,10 @@ function humanizeSectionKey(key) {
 }
 
 function renderAdminLogHtml(orders, token, viewState = {}) {
-  const { showAll = false, hiddenCount = 0, hasOwnEmail = false } = viewState;
+  const { showAll = false, hiddenCount = 0, unpaidCount = 0, hasOwnEmail = false } = viewState;
+  const hiddenParts = [];
+  if (hasOwnEmail && hiddenCount) hiddenParts.push(`${hiddenCount} of your own test order${hiddenCount === 1 ? "" : "s"}`);
+  if (unpaidCount) hiddenParts.push(`${unpaidCount} unfinished checkout${unpaidCount === 1 ? "" : "s"} (never paid)`);
   const rows = orders.map((o) => {
     const c = o.payload?.customer || {};
     const attr = o.payload?.attribution || {};
@@ -472,11 +480,11 @@ h1{font-size:18px;margin:0 0 4px;}
 </style></head><body>
 <h1>Reading Log</h1>
 <div class="count">${orders.length} order${orders.length === 1 ? "" : "s"} &middot; most recent first</div>
-${hasOwnEmail ? `<div class="toggle">${
-  showAll
-    ? `Showing everything, including your own test orders. <a href="/admin/log?token=${encodeURIComponent(token)}">Hide my test orders</a>`
-    : `${hiddenCount} of your own test order${hiddenCount === 1 ? "" : "s"} hidden. <a href="/admin/log?token=${encodeURIComponent(token)}&all=1">Show everything</a>`
-}</div>` : ""}
+${showAll
+  ? `<div class="toggle">Showing everything, including test orders and unfinished checkouts. <a href="/admin/log?token=${encodeURIComponent(token)}">Paid orders only</a></div>`
+  : hiddenParts.length
+    ? `<div class="toggle">Hidden: ${hiddenParts.join(" and ")}. <a href="/admin/log?token=${encodeURIComponent(token)}&all=1">Show everything</a></div>`
+    : ""}
 ${rows || "<p>No orders yet.</p>"}
 </body></html>`;
 }
