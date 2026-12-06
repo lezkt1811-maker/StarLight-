@@ -493,10 +493,12 @@ async function handleWebhook(request, env, ctx) {
     return new Response("Signature verification failed", { status: 400 });
   }
 
-  // Only a completed Checkout Session with payment actually collected triggers fulfillment.
-  // (Delayed-notification methods report success via this same event once payment clears,
-  // so checking payment_status here also covers "async payment succeeded" cases.)
-  if (event.type === "checkout.session.completed") {
+  // Only a Checkout Session with payment actually collected triggers fulfillment.
+  // Instant methods (card, Apple Pay, Cash App Pay) arrive as checkout.session.completed
+  // with payment_status "paid". Delayed methods (bank / ACH debit) arrive first as
+  // checkout.session.completed with payment_status "unpaid", then days later as a
+  // separate checkout.session.async_payment_succeeded event once the money clears.
+  if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
     const session = event.data.object;
     if (session.payment_status === "paid") {
       // Just mark the order PAID (a couple of fast KV writes) and acknowledge the webhook.
