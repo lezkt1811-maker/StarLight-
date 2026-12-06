@@ -1,6 +1,6 @@
 {
-  "name": "Lilith and Eve Astrology",
-  "short_name": "Lilith and Eve",
+  "name": "Star Chart 13",
+  "short_name": "Star Chart 13",
   "description": "13 sign astrology chart generator with Ophiuchus, based on true sky constellations.",
   "start_url": "/?source=pwa",
   "scope": "/",
