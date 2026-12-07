@@ -92,7 +92,10 @@
 .sc13-dial{display:block;margin:4px 0;}
 .sc13-dial-name{display:block;font-size:12px;color:#EAF1FF;margin-bottom:2px;}
 .sc13-dial-row{display:flex;align-items:center;gap:10px;}
-.sc13-dial-row input[type=range]{flex:1;accent-color:#FF2ED1;height:28px;}
+.sc13-dial-track{flex:1;display:flex;align-items:center;height:40px;touch-action:pan-y;}
+.sc13-dial-row input[type=range]{flex:1;accent-color:#FF2ED1;height:28px;pointer-events:none;}
+.sc13-dial-step{background:none;border:1px solid rgba(234,241,255,.3);color:#EAF1FF;border-radius:8px;width:34px;height:30px;font-size:18px;line-height:1;cursor:pointer;}
+.sc13-dial-val{font-size:11px;color:rgba(234,241,255,.6);margin-left:6px;}
 .sc13-dial-reset{background:none;border:1px solid rgba(234,241,255,.3);color:#EAF1FF;border-radius:8px;width:34px;height:30px;font-size:16px;cursor:pointer;}
 #sc13DialCode{width:100%;margin-top:14px;background:#000;color:#22D3EE;border:1px solid rgba(34,211,238,.4);border-radius:10px;padding:8px;font-size:11px;font-family:monospace;}
 .sc13-dial-actions{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:10px;flex-wrap:wrap;}
@@ -264,7 +267,7 @@ details.sc13-collapse:not([open]) > summary.sc13-collapse-summary{ margin-bottom
 <div id="sc13WheelDesigner" style="display:none;">
   <details>
     <summary class="sc13-dial-title">&#127899; WHEEL DESIGNER <span>(tap to open / close)</span></summary>
-    <p class="sc13-dial-help">Make a chart, scroll the wheel above this drawer, then drag. Only you see this. When you like it, tap Copy at the bottom and paste it to Claude.</p>
+    <p class="sc13-dial-help">Make a chart, then slide a dial sideways to change it. Swipe up and down to scroll. Use &minus; / + for small steps. Only you see this. When you like it, tap Copy at the bottom and paste it to Claude.</p>
     <div id="sc13DialBody"></div>
     <textarea id="sc13DialCode" readonly rows="3"></textarea>
     <div class="sc13-dial-actions"><button type="button" class="sc13-tool-btn" onclick="sc13DialCopy()">&#128203; COPY MY SETTINGS</button><button type="button" class="sc13-dial-resetall" onclick="sc13DialResetAll()">Reset all</button></div>
@@ -1602,20 +1605,49 @@ function sc13BuildDials(){
   SC13_WHEEL_DIALS.forEach(function(g){
     html += '<div class="sc13-dial-group">'+g[0]+'</div>';
     g[1].forEach(function(d){
-      html += '<label class="sc13-dial"><span class="sc13-dial-name">'+d[1]+'</span><span class="sc13-dial-row"><input type="range" data-k="'+d[0]+'" min="'+d[2]+'" max="'+d[3]+'" step="'+d[4]+'" value="'+st[d[0]]+'"><button type="button" class="sc13-dial-reset" data-r="'+d[0]+'" aria-label="Reset">&#8634;</button></span></label>';
+      html += '<div class="sc13-dial"><span class="sc13-dial-name">'+d[1]+'<span class="sc13-dial-val" data-v="'+d[0]+'">'+st[d[0]]+'</span></span><span class="sc13-dial-row"><button type="button" class="sc13-dial-step" data-s="-1" data-sk="'+d[0]+'" aria-label="Smaller">&minus;</button><span class="sc13-dial-track"><input type="range" tabindex="-1" data-k="'+d[0]+'" min="'+d[2]+'" max="'+d[3]+'" step="'+d[4]+'" value="'+st[d[0]]+'"></span><button type="button" class="sc13-dial-step" data-s="1" data-sk="'+d[0]+'" aria-label="Bigger">+</button><button type="button" class="sc13-dial-reset" data-r="'+d[0]+'" aria-label="Reset">&#8634;</button></span></div>';
     });
   });
   body.innerHTML = html;
   function update(){ document.getElementById("sc13DialCode").value = sc13DialCode(); }
-  body.addEventListener("input", function(e){
-    var k = e.target.getAttribute("data-k"); if(!k) return;
-    var cur = sc13WheelStyle(); cur[k] = parseFloat(e.target.value); sc13DialSave(cur); update();
+  function setVal(inp, v){
+    var mn=parseFloat(inp.min), mx=parseFloat(inp.max), stp=parseFloat(inp.step);
+    v = Math.min(mx, Math.max(mn, Math.round((v-mn)/stp)*stp+mn)); v = parseFloat(v.toFixed(4));
+    inp.value = v; var k = inp.getAttribute("data-k");
+    var lab = body.querySelector('[data-v="'+k+'"]'); if(lab) lab.textContent = v;
+    var cur = sc13WheelStyle(); cur[k] = v; sc13DialSave(cur); update();
     if(!raf) raf = requestAnimationFrame(function(){ raf = 0; sc13WheelRedraw(); });
+  }
+  /* Scroll-safe dials: a slider only moves when you drag sideways. Swiping up or
+     down scrolls the drawer, and tapping the bar does nothing. */
+  var drag = null;
+  body.addEventListener("pointerdown", function(e){
+    var tr = e.target.closest && e.target.closest(".sc13-dial-track"); if(!tr) return;
+    var inp = tr.querySelector("input");
+    drag = { inp: inp, x: e.clientX, y: e.clientY, v: parseFloat(inp.value), w: tr.clientWidth, on: false, id: e.pointerId, tr: tr };
   });
+  body.addEventListener("pointermove", function(e){
+    if(!drag || e.pointerId !== drag.id) return;
+    var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if(!drag.on){
+      if(Math.abs(dy) > 8 && Math.abs(dy) >= Math.abs(dx)){ drag = null; return; }
+      if(Math.abs(dx) < 10) return;
+      drag.on = true; drag.x = e.clientX; dx = 0; try{ drag.tr.setPointerCapture(e.pointerId); }catch(err){}
+    }
+    e.preventDefault();
+    var inp = drag.inp, range = parseFloat(inp.max) - parseFloat(inp.min);
+    setVal(inp, drag.v + dx / Math.max(drag.w, 1) * range);
+  });
+  function endDrag(){ drag = null; }
+  body.addEventListener("pointerup", endDrag);
+  body.addEventListener("pointercancel", endDrag);
   body.addEventListener("click", function(e){
+    var sk = e.target.getAttribute("data-sk");
+    if(sk){ e.preventDefault(); var si = body.querySelector('input[data-k="'+sk+'"]'); setVal(si, parseFloat(si.value) + parseFloat(e.target.getAttribute("data-s")) * parseFloat(si.step)); return; }
     var k = e.target.getAttribute("data-r"); if(!k) return; e.preventDefault();
     var cur = sc13WheelStyle(); cur[k] = SC13_WHEEL_DEFAULTS[k]; sc13DialSave(cur);
     var inp = body.querySelector('input[data-k="'+k+'"]'); if(inp) inp.value = SC13_WHEEL_DEFAULTS[k];
+    var lab = body.querySelector('[data-v="'+k+'"]'); if(lab) lab.textContent = SC13_WHEEL_DEFAULTS[k];
     update(); sc13WheelRedraw();
   });
   update();
