@@ -1584,7 +1584,7 @@ var SC13_WHEEL_DIALS = [
   ["Whole wheel", [["wheelSize","Wheel size",0.22,0.42,0.002]]],
   ["Rings", [["houseRing","House ring (outer colors) thickness",0.01,0.07,0.001],["signRing","Sign ring thickness",0.05,0.16,0.001],["tickLength","Degree tick marks length",0,0.06,0.001],["innerCircle","Center circle size",0.7,1,0.005]]],
   ["Lines out to the planets", [["lineThickness","Line thickness",0.3,5,0.1],["lineStart","Where the line starts (0 = inside edge of color ring, 1 = outside edge)",0,3,0.05],["lineBend","Where the line bends (distance past the wheel)",0,0.08,0.001],["lineOpacity","Line brightness",0.1,1,0.05],["lineToSymbolGap","Gap between line and symbol",0,0.04,0.001],["dotSize","Dot on the ring",0,0.012,0.0005]]],
-  ["Planet symbols", [["planetSize","Planet symbol size",0.03,0.1,0.001],["venusMarsScale","Venus & Mars size",0.6,2,0.05],["lilithEveScale","Lilith & Eve size",0.3,1.5,0.02],["planetDistanceSides","Distance out from wheel (left & right)",0.02,0.16,0.001],["planetDistanceTopBottom","Distance out from wheel (top & bottom)",0.02,0.16,0.001],["planetSpacing","Space between crowded planets",4,30,1],["planetMaxShift","How far crowded planets can slide",5,90,1]]],
+  ["Planet positions", [["planetDistanceSides","Distance out from wheel (left & right)",0.02,0.16,0.001],["planetDistanceTopBottom","Distance out from wheel (top & bottom)",0.02,0.16,0.001],["planetSpacing","Space between crowded planets",4,30,1],["planetMaxShift","How far crowded planets can slide",5,90,1]]],
   ["Planet degree numbers", [["planetDegreeSize","Degree number size",0.01,0.045,0.0005],["planetDegreeGap","Degree number distance from symbol",-0.02,0.05,0.001]]],
   ["Labels", [["signSymbolSize","Sign symbol size",0.012,0.045,0.0005],["signSymbolOutline","Sign symbol outline",0,3,0.1],["houseNumberSize","House number size",0.008,0.035,0.0005],["ascTextSize","\"As\" size",0.03,0.1,0.001],["ascDegreeSize","Ascendant degree size",0.015,0.06,0.0005],["mcTextSize","\"MC\" size",0.02,0.08,0.001],["mcDegreeSize","MC degree size",0.012,0.05,0.0005],["ascMcLabelGap","As / MC distance from wheel",0,0.08,0.001],["mcDegreeGap","MC degree distance from wheel",0.03,0.14,0.001],["brandTextSize","STARCHART13.COM size",0.01,0.04,0.0005]]],
   ["Aspect lines (center)", [["aspectLineThickness","Aspect line thickness",0.3,4,0.1]]]
@@ -1592,7 +1592,7 @@ var SC13_WHEEL_DIALS = [
 function sc13IsAdmin(){ try{ return new URLSearchParams(location.search).get("admin")==="1"; }catch(e){ return false; } }
 function sc13WheelStyle(){
   var st = {}; for(var k in SC13_WHEEL_DEFAULTS) st[k]=SC13_WHEEL_DEFAULTS[k];
-  if(sc13IsAdmin()){ try{ var saved = JSON.parse(localStorage.getItem("sc13WheelStyle")||"{}"); for(var k2 in saved){ if(k2 in st && typeof saved[k2]==="number") st[k2]=saved[k2]; } }catch(e){} }
+  if(sc13IsAdmin()){ try{ var saved = JSON.parse(localStorage.getItem("sc13WheelStyle")||"{}"); for(var k2 in saved){ if(k2 in st && typeof saved[k2]==="number" && !/^(planetSize|venusMarsScale|lilithEveScale)$/.test(k2)) st[k2]=saved[k2]; } }catch(e){} }
   return st;
 }
 function sc13WheelRedraw(){ if(window.sc13LastDrawArgs && typeof draw==="function"){ try{ draw.apply(null, window.sc13LastDrawArgs); }catch(e){ console.error(e); } } }
