@@ -429,7 +429,7 @@ function renderAdminLogHtml(orders, token, viewState = {}) {
     <span class="on">${escapeHtml(c.name || "(no name)")}</span>
     <span class="oe">${escapeHtml(o.customerEmail || "")}</span>
     <span class="op">${product}</span>
-    <span class="os status-${escapeHtml(o.status)}">${escapeHtml(o.status)}</span>
+    <span class="os status-${escapeHtml(o.status)}">${escapeHtml(o.status === "prepared" ? "no payment" : o.status)}</span>
   </summary>
   <div class="order-body">
     <div class="meta">Order ${escapeHtml(o.orderId)} &middot; Birth: ${escapeHtml(birth) || "—"} &middot; Attempts: ${o.attempts || 0}${o.lastError ? ` &middot; Last error: ${escapeHtml(o.lastError)}` : ""}</div>
@@ -457,6 +457,7 @@ h1{font-size:18px;margin:0 0 4px;}
 .os{margin-left:auto;font-size:11px;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.08);}
 .status-fulfilled{color:#8dffb0;}
 .status-failed{color:#ff8f8f;}
+.status-prepared{color:#8a8aa0;opacity:.75;}
 .order-body{padding:0 12px 14px;border-top:1px solid rgba(99,102,241,.2);}
 .meta{font-size:11px;opacity:.6;margin:10px 0;font-family:monospace;word-break:break-all;}
 .sec{margin-bottom:10px;}
