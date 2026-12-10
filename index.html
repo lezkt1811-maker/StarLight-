@@ -258,6 +258,9 @@ button[onclick="useBrowserTZ()"] + div{ color:rgba(255,255,255,.85) !important; 
 .birth-card .field + div, .birth-card div[style*="font-size:10px"]{ color:#FFD6F7 !important; }
 .sc13-section-title{ background-image:linear-gradient(100deg,#7DF9FF 0%,#FFFFFF 30%,#FFB8F5 55%,#FF7BE5 75%,#7DF9FF 100%) !important; filter:drop-shadow(0 0 8px rgba(255,46,209,.75)) !important; }
 footer a{ color:#FFFFFF !important; background:rgba(255,255,255,.14) !important; }
+/* Tropical vs True-Sky comparison: plain black background so the colored sign names are easy to read. */
+#sc13CompareSection > .card{ background:#000000 !important; backdrop-filter:none !important; }
+#sc13CompareSection .wheel-box, #sc13CompareSection canvas{ background:#000000 !important; }
 </style> </head> <body id="top">
 <div id="sc13StickyBuy">
   <div class="sc13-sticky-inner">
@@ -1713,7 +1716,7 @@ window.addEventListener("DOMContentLoaded", sc13BuildDials);
 </script>
 <script src="reading-config.js"></script>
 <script src="tropical.js"></script>
-<script src="compare.js"></script>
+<script src="compare.js?v=20261210b"></script>
 <script src="tropical-wheel.js"></script>
 <script src="ecliptic-view.js?v=20260911-real13"></script>
 <script>
