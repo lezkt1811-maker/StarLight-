@@ -19,6 +19,9 @@ id = "a6cc1b69004d4c0c86599630a9546f95"
 ALLOWED_ORIGIN = "https://starchart13.com,https://lezkt1811-maker.github.io"
 FROM_EMAIL = "Star Chart 13 <readings@starchart13.com>"
 CONTACT_EMAIL = "katythomas96@yahoo.com"
+SITE_URL = "https://starchart13.com"
+# Stripe price for the $25 full reading (the same price the Payment Link uses).
+FULL_READING_PRICE_ID = "price_1UHYMWQ1tFBd6R1zXlNm1loj"
 CLAUDE_MODEL = "claude-sonnet-5-5"
 
 # Your own cell phone, in E.164 format (e.g. +18165551234) -- this is where the text

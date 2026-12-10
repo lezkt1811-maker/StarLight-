@@ -1500,7 +1500,7 @@ async function sc13PrepareDetailedReading(){
       body: JSON.stringify(payload)
     });
     if(!resp.ok) throw new Error("Could not reach the delivery service (status " + resp.status + ")");
-    const {orderId} = await resp.json();
+    const {orderId, checkoutUrl} = await resp.json();
     if(!orderId) throw new Error("Delivery service didn't return an order id");
 
     if(msg){
@@ -1508,8 +1508,10 @@ async function sc13PrepareDetailedReading(){
         '<span style="color:rgba(224,236,255,0.95);">Redirecting to secure $25 Stripe checkout → your PDF will be emailed automatically after payment.</span>';
     }
 
-    const stripeUrl = READING_SALES_CONFIG.stripePaymentUrl +
-      "?client_reference_id=" + encodeURIComponent(orderId);
+    // Prefer the worker's Checkout page (it has a "back to Star Chart 13" link); fall back
+    // to the Payment Link if the worker couldn't make one, so checkout always works.
+    const stripeUrl = (checkoutUrl && /^https:\/\/checkout\.stripe\.com\//.test(checkoutUrl)) ? checkoutUrl :
+      READING_SALES_CONFIG.stripePaymentUrl + "?client_reference_id=" + encodeURIComponent(orderId);
     window.location.href = stripeUrl;
     return payload;
   }catch(err){
