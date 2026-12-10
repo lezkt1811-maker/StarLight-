@@ -313,9 +313,24 @@ function sc13CompareFmt(symbol, sign, deg){
 
 /* Inline color + glow so text stays readable against the black background,
    even for the darker purples/blues in the palettes. */
+function sc13CompareBrighten(hex, amt){
+  var m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+  if(!m) return hex;
+  var n = parseInt(m[1], 16), out = "#";
+  [16, 8, 0].forEach(function(shift){
+    var c = (n >> shift) & 255;
+    c = Math.round(c + (255 - c) * amt);
+    out += ("0" + c.toString(16)).slice(-2);
+  });
+  return out;
+}
+
 function sc13CompareGlowStyle(color){
-  /* Soft glow only: a heavy glow made the sign names blur together. */
-  return "color:" + color + ";text-shadow:0 0 2px " + color + ";";
+  /* Bright, crisp letters with a light glow: the color is lifted toward white so
+     darker blues and purples still read brightly on black, and the glow stays small
+     so the letters don't blur together. */
+  var bright = sc13CompareBrighten(color, 0.3);
+  return "color:" + bright + ";font-weight:700;text-shadow:0 0 4px " + color + ";";
 }
 
 function sc13CompareRenderTable(){
