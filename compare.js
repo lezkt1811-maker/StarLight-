@@ -314,7 +314,8 @@ function sc13CompareFmt(symbol, sign, deg){
 /* Inline color + glow so text stays readable against the black background,
    even for the darker purples/blues in the palettes. */
 function sc13CompareGlowStyle(color){
-  return "color:" + color + ";text-shadow:0 0 6px " + color + ",0 0 14px " + color + ";";
+  /* Soft glow only: a heavy glow made the sign names blur together. */
+  return "color:" + color + ";text-shadow:0 0 2px " + color + ";";
 }
 
 function sc13CompareRenderTable(){
