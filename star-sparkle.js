@@ -1,5 +1,5 @@
 /*!
- * StarChart13 — Gold Sparkle Starfield
+ * StarChart13 — Neon Starfield (distant colored stars, no white)
  * A lightweight fixed canvas background: real per-star twinkle (not a static CSS pattern),
  * plus occasional 4-point glint flares for a genuine "glittering gold" feel.
  * High-DPI safe. No dependencies.
@@ -9,11 +9,12 @@
 
   const canvas = document.createElement("canvas");
   canvas.id = "sc13SparkleCanvas";
-  canvas.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;z-index:-2;pointer-events:none;";
+  canvas.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;z-index:-2;pointer-events:none;background:radial-gradient(ellipse 75% 45% at 0% 14%,rgba(70,110,255,.55),transparent 70%),radial-gradient(ellipse 65% 45% at 100% 46%,rgba(255,45,149,.5),transparent 70%),radial-gradient(ellipse 65% 40% at 8% 86%,rgba(45,226,255,.34),transparent 70%),radial-gradient(ellipse 60% 36% at 96% 96%,rgba(176,92,255,.42),transparent 70%),#000;";
   document.body.insertBefore(canvas, document.body.firstChild);
   const ctx = canvas.getContext("2d");
 
-  const GOLD_TONES = ["#d9a636", "#fad173", "#b06204", "#fff1b9", "#9a6721", "#fdecc1"];
+  /* Neon star colors only (no white): pink, electric blue, periwinkle, cyan, lime, coral, violet. */
+  const GOLD_TONES = ["#FF2D95", "#5B6CFF", "#8FA8FF", "#2DE2FF", "#C6FF3D", "#FF5A4E", "#B05CFF"];
 
   let stars = [];
   let W = 0, H = 0, dpr = 1;
@@ -21,14 +22,14 @@
   function rand(a, b) { return a + Math.random() * (b - a); }
 
   function buildStars() {
-    const count = Math.round((W * H) / 6500); // density scales with screen size
+    const count = Math.round((W * H) / 2600); // density scales with screen size
     stars = [];
     for (let i = 0; i < count; i++) {
       const isGlint = Math.random() < 0.06; // ~6% of stars occasionally flare
       stars.push({
         x: rand(0, W),
         y: rand(0, H),
-        r: isGlint ? rand(1.4, 2.2) : rand(0.5, 1.4),
+        r: isGlint ? rand(1.1, 1.8) : rand(0.3, 1.0),
         baseAlpha: rand(0.35, 0.9),
         phase: rand(0, Math.PI * 2),
         speed: rand(0.4, 1.3),
@@ -81,8 +82,10 @@
       ctx.beginPath();
       ctx.fillStyle = s.color;
       ctx.globalAlpha = alpha;
+      if (s.r > 0.75) { ctx.shadowColor = s.color; ctx.shadowBlur = 4; }
       ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
       ctx.fill();
+      ctx.shadowBlur = 0;
       ctx.globalAlpha = 1;
 
       if (s.isGlint) {
