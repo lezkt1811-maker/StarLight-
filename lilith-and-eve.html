@@ -21,7 +21,7 @@
 <meta property="og:image:alt" content="Lilith and Eve, Star Chart 13 mythology">
 <meta property="og:site_name" content="Star Chart 13">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#0A0418">
+<meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
@@ -39,22 +39,22 @@
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Raleway:wght@400;700;800;900&display=swap');
 :root{
-  --bg:#0A0418;
-  --blue:#1FE0B5;
-  --cyan:#4DFF88;
-  --indigo:#8B4DFF;
-  --violet:#C77DFF;
-  --magenta:#FF4FB3;
+  --bg:#000000;
+  --blue:#C6FF3D;
+  --cyan:#2DE2FF;
+  --indigo:#5B6CFF;
+  --violet:#8FA8FF;
+  --magenta:#FF2D95;
   --gold:#F3C969;
   --ivory:#FFF7E8;
-  --ink:#F5ECFF;
-  --muted:rgba(240,228,255,0.95);
-  --soft:rgba(240,228,255,0.86);
+  --ink:#F0F4FF;
+  --muted:rgba(236,240,255,0.95);
+  --soft:rgba(236,240,255,0.86);
 }
 *{box-sizing:border-box;margin:0;padding:0}
-html{background:#0A0418;overflow-x:hidden;}
+html{background:#000000;overflow-x:hidden;}
 body{
-  background:#0A0418;
+  background:#000000;
   color:var(--ink);
   font-family:'Trebuchet MS',Arial,sans-serif;
   min-height:100vh;
@@ -64,13 +64,13 @@ body{
 a{color:inherit}
 
 /* ---- shared site navigation (matches index.html) ---- */
-.sc13-nav{ position:sticky; top:0; z-index:50; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px 14px; padding:10px 14px; background:rgba(10,4,24,.92); backdrop-filter:blur(8px); border-bottom:1px solid rgba(199,125,255,.35); }
-.sc13-nav-brand{ font-family:Cinzel,serif; font-weight:900; font-size:14px; letter-spacing:.06em; color:#F5ECFF; text-decoration:none; margin-right:6px; white-space:nowrap; }
+.sc13-nav{ position:sticky; top:0; z-index:50; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px 14px; padding:10px 14px; background:rgba(0,0,0,.92); backdrop-filter:blur(8px); border-bottom:1px solid rgba(143,168,255,.35); }
+.sc13-nav-brand{ font-family:Cinzel,serif; font-weight:900; font-size:14px; letter-spacing:.06em; color:#F0F4FF; text-decoration:none; margin-right:6px; white-space:nowrap; }
 .sc13-nav-links{ display:flex; flex-wrap:wrap; gap:4px 12px; justify-content:center; }
-.sc13-nav-links a{ font-family:Raleway,sans-serif; font-size:11px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:rgba(230,216,255,.85); text-decoration:none; padding:4px 2px; }
-.sc13-nav-links a:hover{ color:#4DFF88; }
-.sc13-nav-links a.current{ color:#FF4FB3; }
-.sc13-nav-cta{ font-family:Raleway,sans-serif; font-weight:900; font-size:11px; letter-spacing:.05em; color:#fff; text-decoration:none; padding:9px 16px; border-radius:999px; background:linear-gradient(90deg,#8B4DFF,#C77DFF,#FF4FB3); box-shadow:0 0 12px rgba(199,125,255,.7); white-space:nowrap; }
+.sc13-nav-links a{ font-family:Raleway,sans-serif; font-size:11px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:rgba(226,232,255,.85); text-decoration:none; padding:4px 2px; }
+.sc13-nav-links a:hover{ color:#2DE2FF; }
+.sc13-nav-links a.current{ color:#FF2D95; }
+.sc13-nav-cta{ font-family:Raleway,sans-serif; font-weight:900; font-size:11px; letter-spacing:.05em; color:#fff; text-decoration:none; padding:9px 16px; border-radius:999px; background:linear-gradient(90deg,#5B6CFF,#8FA8FF,#FF2D95); box-shadow:0 0 12px rgba(143,168,255,.7); white-space:nowrap; }
 @media (max-width:560px){ .sc13-nav{ justify-content:flex-start; } .sc13-nav-brand{ width:100%; text-align:center; margin:0 0 2px; } .sc13-nav-links{ justify-content:center; width:100%; } .sc13-nav-cta{ margin:4px auto 0; } }
 
 /* ---- hero ---- */
@@ -79,7 +79,7 @@ a{color:inherit}
   margin:0 auto;
   padding:40px 20px 10px;
   text-align:center;
-  background:radial-gradient(ellipse at 20% 10%, rgba(199,125,255,.14), transparent 55%),
+  background:radial-gradient(ellipse at 20% 10%, rgba(143,168,255,.14), transparent 55%),
              radial-gradient(ellipse at 80% 15%, rgba(243,201,105,.10), transparent 55%);
 }
 .eyebrow{
@@ -121,7 +121,7 @@ a{color:inherit}
   height:auto;
   margin:0 auto 6px;
   border-radius:14px;
-  box-shadow:0 0 30px rgba(199,125,255,.4), 0 0 22px rgba(77,255,136,.3);
+  box-shadow:0 0 30px rgba(143,168,255,.4), 0 0 22px rgba(45,226,255,.3);
 }
 
 /* ---- article body ---- */
@@ -169,11 +169,11 @@ a{color:inherit}
   max-width:560px;
   padding:4px 6px;
 }
-.myth-quote.lilith{ color:#e6b8ff; text-shadow:0 0 18px rgba(199,125,255,.75); }
+.myth-quote.lilith{ color:#e6b8ff; text-shadow:0 0 18px rgba(143,168,255,.75); }
 .myth-quote.eve{ color:var(--ivory); text-shadow:0 0 18px rgba(243,201,105,.65); }
-.myth-quote.shared{ color:var(--ink); text-shadow:0 0 16px rgba(77,255,136,.6); }
-.myth-quote.trust{ color:var(--cyan); text-shadow:0 0 16px rgba(77,255,136,.75); font-family:Raleway,sans-serif; font-weight:800; font-size:clamp(14px,3.6vw,17px); letter-spacing:.02em; }
-.myth-quote.finale{ color:#fff; text-shadow:0 0 20px rgba(255,79,179,.7); }
+.myth-quote.shared{ color:var(--ink); text-shadow:0 0 16px rgba(45,226,255,.6); }
+.myth-quote.trust{ color:var(--cyan); text-shadow:0 0 16px rgba(45,226,255,.75); font-family:Raleway,sans-serif; font-weight:800; font-size:clamp(14px,3.6vw,17px); letter-spacing:.02em; }
+.myth-quote.finale{ color:#fff; text-shadow:0 0 20px rgba(255,45,149,.7); }
 .myth-quote.plot-twist{
   font-size:clamp(20px,5.4vw,28px);
   background:linear-gradient(100deg,var(--cyan),var(--violet),var(--magenta),var(--gold));
@@ -188,13 +188,13 @@ a{color:inherit}
   font-size:12px;
   letter-spacing:.08em;
   text-transform:uppercase;
-  color:rgba(230,216,255,.55);
+  color:rgba(226,232,255,.55);
   margin:-16px 0 26px;
 }
 
 /* ---- serpentine section divider ---- */
 .divider{ display:flex; justify-content:center; margin:38px 0; }
-.divider svg{ display:block; filter:drop-shadow(0 0 6px rgba(199,125,255,.5)); }
+.divider svg{ display:block; filter:drop-shadow(0 0 6px rgba(143,168,255,.5)); }
 
 /* ---- final CTA ---- */
 .final-cta{
@@ -203,10 +203,10 @@ a{color:inherit}
   padding:34px 22px;
   text-align:center;
   border-radius:22px;
-  border:1px solid rgba(255,79,179,.4);
-  background:radial-gradient(ellipse at 50% 0%,rgba(255,79,179,.14),transparent 60%),
-             linear-gradient(180deg,rgba(10,4,24,.6),rgba(10,4,24,.95));
-  box-shadow:0 0 26px rgba(255,79,179,.3);
+  border:1px solid rgba(255,45,149,.4);
+  background:radial-gradient(ellipse at 50% 0%,rgba(255,45,149,.14),transparent 60%),
+             linear-gradient(180deg,rgba(0,0,0,.6),rgba(0,0,0,.95));
+  box-shadow:0 0 26px rgba(255,45,149,.3);
 }
 .final-cta h2{ margin-top:0; }
 .final-cta .cta-support{
@@ -227,10 +227,10 @@ a{color:inherit}
   letter-spacing:.05em;
   text-decoration:none;
   text-align:center;
-  border:1px solid rgba(199,125,255,.85);
-  background:linear-gradient(90deg,#8B4DFF,#C77DFF,#FF4FB3);
+  border:1px solid rgba(143,168,255,.85);
+  background:linear-gradient(90deg,#5B6CFF,#8FA8FF,#FF2D95);
   color:#fff;
-  box-shadow:0 0 22px rgba(255,79,179,0.9);
+  box-shadow:0 0 22px rgba(255,45,149,0.9);
 }
 .guide-cta-gold:active{transform:scale(.98)}
 
@@ -286,7 +286,7 @@ a{color:inherit}
   <p>This is not a claim that ancient religious texts secretly described Lilith and Eve as lovers or that they historically created a 13-sign astrological system. It is a modern mythic reinterpretation that uses their stories as a symbolic framework for Star Chart 13.</p>
 
   <div class="divider">
-    <svg width="180" height="20" viewBox="0 0 180 20"><path d="M0 10 Q 22 -2, 45 10 T 90 10 T 135 10 T 180 10" fill="none" stroke="url(#g1)" stroke-width="1.5"/><defs><linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#C77DFF"/><stop offset="0.5" stop-color="#FF4FB3"/><stop offset="1" stop-color="#4DFF88"/></linearGradient></defs></svg>
+    <svg width="180" height="20" viewBox="0 0 180 20"><path d="M0 10 Q 22 -2, 45 10 T 90 10 T 135 10 T 180 10" fill="none" stroke="url(#g1)" stroke-width="1.5"/><defs><linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#8FA8FF"/><stop offset="0.5" stop-color="#FF2D95"/><stop offset="1" stop-color="#2DE2FF"/></linearGradient></defs></svg>
   </div>
 
   <h2>Lilith: The Woman Who Refused</h2>
@@ -317,7 +317,7 @@ a{color:inherit}
   <p>Together, their stories create two different pathways toward sovereignty.</p>
 
   <div class="divider">
-    <svg width="180" height="20" viewBox="0 0 180 20"><path d="M0 10 Q 22 -2, 45 10 T 90 10 T 135 10 T 180 10" fill="none" stroke="url(#g2)" stroke-width="1.5"/><defs><linearGradient id="g2" x1="0" x2="1"><stop offset="0" stop-color="#4DFF88"/><stop offset="0.5" stop-color="#F3C969"/><stop offset="1" stop-color="#C77DFF"/></linearGradient></defs></svg>
+    <svg width="180" height="20" viewBox="0 0 180 20"><path d="M0 10 Q 22 -2, 45 10 T 90 10 T 135 10 T 180 10" fill="none" stroke="url(#g2)" stroke-width="1.5"/><defs><linearGradient id="g2" x1="0" x2="1"><stop offset="0" stop-color="#2DE2FF"/><stop offset="0.5" stop-color="#F3C969"/><stop offset="1" stop-color="#8FA8FF"/></linearGradient></defs></svg>
   </div>
 
   <h2>What Happens When Lilith and Eve Meet?</h2>
@@ -348,7 +348,7 @@ a{color:inherit}
   <div class="myth-quote shared">LILITH IS THE REFUSAL.<br>EVE IS THE QUESTION.<br>THE SERPENT IS THE KNOWLEDGE.<br>OPHIUCHUS IS THE TRANSFORMATION.</div>
 
   <div class="divider">
-    <svg width="180" height="20" viewBox="0 0 180 20"><path d="M0 10 Q 22 -2, 45 10 T 90 10 T 135 10 T 180 10" fill="none" stroke="url(#g3)" stroke-width="1.5"/><defs><linearGradient id="g3" x1="0" x2="1"><stop offset="0" stop-color="#C77DFF"/><stop offset="0.5" stop-color="#F3C969"/><stop offset="1" stop-color="#4DFF88"/></linearGradient></defs></svg>
+    <svg width="180" height="20" viewBox="0 0 180 20"><path d="M0 10 Q 22 -2, 45 10 T 90 10 T 135 10 T 180 10" fill="none" stroke="url(#g3)" stroke-width="1.5"/><defs><linearGradient id="g3" x1="0" x2="1"><stop offset="0" stop-color="#8FA8FF"/><stop offset="0.5" stop-color="#F3C969"/><stop offset="1" stop-color="#2DE2FF"/></linearGradient></defs></svg>
   </div>
 
   <h2>The Reclaimed Garden</h2>
@@ -382,7 +382,7 @@ a{color:inherit}
   <p>It gives the chart a symbolic language.</p>
 
   <div class="divider">
-    <svg width="180" height="20" viewBox="0 0 180 20"><path d="M0 10 Q 22 -2, 45 10 T 90 10 T 135 10 T 180 10" fill="none" stroke="url(#g4)" stroke-width="1.5"/><defs><linearGradient id="g4" x1="0" x2="1"><stop offset="0" stop-color="#4DFF88"/><stop offset="0.5" stop-color="#C77DFF"/><stop offset="1" stop-color="#F3C969"/></linearGradient></defs></svg>
+    <svg width="180" height="20" viewBox="0 0 180 20"><path d="M0 10 Q 22 -2, 45 10 T 90 10 T 135 10 T 180 10" fill="none" stroke="url(#g4)" stroke-width="1.5"/><defs><linearGradient id="g4" x1="0" x2="1"><stop offset="0" stop-color="#2DE2FF"/><stop offset="0.5" stop-color="#8FA8FF"/><stop offset="1" stop-color="#F3C969"/></linearGradient></defs></svg>
   </div>
 
   <h2>A Different Way to Read the Feminine</h2>
@@ -416,7 +416,7 @@ a{color:inherit}
   <p>And instead of another exile, there is recognition.</p>
 
   <div class="divider">
-    <svg width="180" height="20" viewBox="0 0 180 20"><path d="M0 10 Q 22 -2, 45 10 T 90 10 T 135 10 T 180 10" fill="none" stroke="url(#g5)" stroke-width="1.5"/><defs><linearGradient id="g5" x1="0" x2="1"><stop offset="0" stop-color="#FF4FB3"/><stop offset="0.5" stop-color="#4DFF88"/><stop offset="1" stop-color="#F3C969"/></linearGradient></defs></svg>
+    <svg width="180" height="20" viewBox="0 0 180 20"><path d="M0 10 Q 22 -2, 45 10 T 90 10 T 135 10 T 180 10" fill="none" stroke="url(#g5)" stroke-width="1.5"/><defs><linearGradient id="g5" x1="0" x2="1"><stop offset="0" stop-color="#FF2D95"/><stop offset="0.5" stop-color="#2DE2FF"/><stop offset="1" stop-color="#F3C969"/></linearGradient></defs></svg>
   </div>
 
   <h2>The Celestial Resurrection</h2>
@@ -453,7 +453,7 @@ a{color:inherit}
   <p>The point is to reveal the comparison.</p>
 
   <div class="divider">
-    <svg width="180" height="20" viewBox="0 0 180 20"><path d="M0 10 Q 22 -2, 45 10 T 90 10 T 135 10 T 180 10" fill="none" stroke="url(#g6)" stroke-width="1.5"/><defs><linearGradient id="g6" x1="0" x2="1"><stop offset="0" stop-color="#C77DFF"/><stop offset="0.5" stop-color="#FF4FB3"/><stop offset="1" stop-color="#F3C969"/></linearGradient></defs></svg>
+    <svg width="180" height="20" viewBox="0 0 180 20"><path d="M0 10 Q 22 -2, 45 10 T 90 10 T 135 10 T 180 10" fill="none" stroke="url(#g6)" stroke-width="1.5"/><defs><linearGradient id="g6" x1="0" x2="1"><stop offset="0" stop-color="#8FA8FF"/><stop offset="0.5" stop-color="#FF2D95"/><stop offset="1" stop-color="#F3C969"/></linearGradient></defs></svg>
   </div>
 
   <h2>Welcome to Star Chart 13</h2>

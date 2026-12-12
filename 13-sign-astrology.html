@@ -21,7 +21,7 @@
 <meta property="og:image:alt" content="Star Chart 13 serpent logo, 13-sign astrology with Ophiuchus">
 <meta property="og:site_name" content="Star Chart 13">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#0A0418">
+<meta name="theme-color" content="#000000">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -66,19 +66,19 @@
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Raleway:wght@400;700;800;900&display=swap');
 :root{
-  --blue:#1FE0B5;
-  --cyan:#4DFF88;
-  --indigo:#8B4DFF;
-  --violet:#C77DFF;
-  --magenta:#FF4FB3;
-  --ink:#F5ECFF;
-  --muted:rgba(240,228,255,0.95);
-  --soft:rgba(240,228,255,0.86);
+  --blue:#C6FF3D;
+  --cyan:#2DE2FF;
+  --indigo:#5B6CFF;
+  --violet:#8FA8FF;
+  --magenta:#FF2D95;
+  --ink:#F0F4FF;
+  --muted:rgba(236,240,255,0.95);
+  --soft:rgba(236,240,255,0.86);
 }
 *{box-sizing:border-box;margin:0;padding:0}
-html{background:#0A0418;overflow-x:hidden;}
+html{background:#000000;overflow-x:hidden;}
 body{
-  background:#0A0418;
+  background:#000000;
   color:var(--ink);
   font-family:'Trebuchet MS',Arial,sans-serif;
   min-height:100vh;
@@ -91,8 +91,8 @@ ul{padding-left:20px}
 .topnav{
   padding:14px 16px;
   text-align:center;
-  border-bottom:1px solid rgba(77,255,136,.18);
-  background:#0A0418;
+  border-bottom:1px solid rgba(45,226,255,.18);
+  background:#000000;
 }
 .topnav a{
   display:inline-flex;
@@ -112,7 +112,7 @@ ul{padding-left:20px}
   margin:0 auto;
   padding:38px 20px 8px;
   text-align:center;
-  background:radial-gradient(ellipse at 50% 0%, rgba(139,77,255,.14), transparent 62%);
+  background:radial-gradient(ellipse at 50% 0%, rgba(91,108,255,.14), transparent 62%);
 }
 .eyebrow{
   font-family:Raleway,sans-serif;
@@ -164,10 +164,10 @@ h1{
 .disclaimer{
   font-size:12.5px;
   line-height:1.7;
-  color:rgba(240,228,255,0.8);
+  color:rgba(236,240,255,0.8);
   font-style:italic;
-  border-top:1px solid rgba(77,255,136,.14);
-  border-bottom:1px solid rgba(77,255,136,.14);
+  border-top:1px solid rgba(45,226,255,.14);
+  border-bottom:1px solid rgba(45,226,255,.14);
   padding:12px 0;
   margin:18px 0 26px;
 }
@@ -184,16 +184,16 @@ h1{
   text-align:center;
 }
 .guide-cta{
-  border:1px solid rgba(31,224,181,.6);
-  background:linear-gradient(90deg,#1FE0B5,#4DFF88);
+  border:1px solid rgba(198,255,61,.6);
+  background:linear-gradient(90deg,#C6FF3D,#2DE2FF);
   color:#fff;
-  box-shadow:0 0 26px rgba(77,255,136,0.9);
+  box-shadow:0 0 26px rgba(45,226,255,0.9);
 }
 .guide-cta-gold{
-  border:1px solid rgba(199,125,255,.85);
-  background:linear-gradient(90deg,#C77DFF,#FF4FB3);
+  border:1px solid rgba(143,168,255,.85);
+  background:linear-gradient(90deg,#8FA8FF,#FF2D95);
   color:#fff;
-  box-shadow:0 0 22px rgba(255,79,179,0.9);
+  box-shadow:0 0 22px rgba(255,45,149,0.9);
 }
 .guide-cta:active,.guide-cta-gold:active{transform:scale(.98)}
 .cta-row{text-align:center;margin:26px auto 36px;padding:0 4px;}
@@ -220,7 +220,7 @@ h1{
 
 .entry{
   padding:4px 0 4px 18px;
-  border-left:2px solid rgba(77,255,136,.28);
+  border-left:2px solid rgba(45,226,255,.28);
   margin:0 0 30px;
 }
 .entry h3{
@@ -256,7 +256,7 @@ h1{
 @media (max-width:520px){ .axis-grid{grid-template-columns:1fr} }
 .axis-col{border-radius:12px;padding:16px 16px;background:rgba(255,255,255,.03);}
 .axis-col.lilith{border:1px solid rgba(255,107,214,.3);}
-.axis-col.eve{border:1px solid rgba(77,255,136,.3);}
+.axis-col.eve{border:1px solid rgba(45,226,255,.3);}
 .axis-col h4{font-family:Raleway,sans-serif;font-size:13px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px;}
 .axis-col.lilith h4{color:var(--magenta);}
 .axis-col.eve h4{color:var(--cyan);}
@@ -270,14 +270,14 @@ h1{
   font-size:15px;
   line-height:1.7;
   color:var(--muted);
-  border-bottom:1px solid rgba(77,255,136,.10);
+  border-bottom:1px solid rgba(45,226,255,.10);
 }
 .steps li::before{
   content:counter(sc13step);
   position:absolute;left:0;top:6px;
   width:26px;height:26px;
   border-radius:50%;
-  background:linear-gradient(135deg,#1FE0B5,#4DFF88);
+  background:linear-gradient(135deg,#C6FF3D,#2DE2FF);
   color:#fff;
   font-family:Raleway,sans-serif;font-weight:900;font-size:12px;
   display:flex;align-items:center;justify-content:center;
@@ -294,14 +294,14 @@ h1{
   font-family:Raleway,sans-serif;
   font-weight:900;
   font-size:40px;
-  color:#FF4FB3;
-  text-shadow:0 0 23px rgba(255,79,179,0.9);
+  color:#FF2D95;
+  text-shadow:0 0 23px rgba(255,45,149,0.9);
   margin:6px 0 10px;
 }
 
 .faq{margin-top:6px}
 .faq details{
-  border-bottom:1px solid rgba(77,255,136,.14);
+  border-bottom:1px solid rgba(45,226,255,.14);
   padding:14px 2px;
 }
 .faq summary{
@@ -329,11 +329,11 @@ h1{
 .faq details[open] summary h3::after{content:'\2212';}
 .faq details p{margin:10px 0 0;font-size:14.5px;color:var(--soft);line-height:1.8;}
 
-.divider{max-width:860px;margin:6px auto 0;padding:0 20px;border-top:1px solid rgba(77,255,136,.14);}
+.divider{max-width:860px;margin:6px auto 0;padding:0 20px;border-top:1px solid rgba(45,226,255,.14);}
 .footer-nav{max-width:860px;margin:20px auto 46px;padding:0 20px;text-align:center;}
 .footer-nav a{
   display:inline-block;padding:12px 22px;border-radius:999px;
-  border:1px solid rgba(77,255,136,.35);background:rgba(77,255,136,.06);
+  border:1px solid rgba(45,226,255,.35);background:rgba(45,226,255,.06);
   color:var(--cyan);text-decoration:none;font-family:Raleway,sans-serif;
   font-weight:800;font-size:13px;letter-spacing:.06em;
 }
