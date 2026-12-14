@@ -9,12 +9,12 @@
 
   const canvas = document.createElement("canvas");
   canvas.id = "sc13SparkleCanvas";
-  canvas.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;z-index:-2;pointer-events:none;background:radial-gradient(ellipse 75% 45% at 0% 14%,rgba(70,110,255,.55),transparent 70%),radial-gradient(ellipse 65% 45% at 100% 46%,rgba(255,45,149,.5),transparent 70%),radial-gradient(ellipse 65% 40% at 8% 86%,rgba(45,226,255,.34),transparent 70%),radial-gradient(ellipse 60% 36% at 96% 96%,rgba(176,92,255,.42),transparent 70%),#000;";
+  canvas.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;z-index:-2;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,240,255,.07) 0 1px,transparent 1px 44px),repeating-linear-gradient(90deg,rgba(255,0,200,.06) 0 1px,transparent 1px 44px),radial-gradient(ellipse 75% 42% at 0% 12%,rgba(0,240,255,.30),transparent 70%),radial-gradient(ellipse 65% 45% at 100% 45%,rgba(255,0,200,.34),transparent 70%),radial-gradient(ellipse 80% 40% at 30% 100%,rgba(179,0,255,.40),transparent 70%),#000;";
   document.body.insertBefore(canvas, document.body.firstChild);
   const ctx = canvas.getContext("2d");
 
   /* Neon star colors only (no white): pink, electric blue, periwinkle, cyan, lime, coral, violet. */
-  const GOLD_TONES = ["#FF2D95", "#5B6CFF", "#8FA8FF", "#2DE2FF", "#C6FF3D", "#FF5A4E", "#B05CFF"];
+  const GOLD_TONES = ["#00F0FF", "#FF00C8", "#B300FF", "#FCEE0A", "#78FAFF", "#FF5ADC"];
 
   let stars = [];
   let W = 0, H = 0, dpr = 1;
