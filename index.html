@@ -281,6 +281,32 @@ footer a{ color:#FFFFFF !important; background:rgba(0,0,0,.55) !important; box-s
 .sc13-hl-main{ font-family:Raleway,sans-serif; font-weight:800; font-size:15.5px; line-height:1.45; color:#fff; margin:0 0 6px; }
 .sc13-hl-main strong{ color:#78FAFF; text-shadow:0 0 6px rgba(0,240,255,.7); }
 .sc13-hl-tease{ font-family:Trebuchet MS,sans-serif; font-size:13px; line-height:1.6; color:rgba(236,240,255,.78); margin:0; }
+.sc13-pv{ margin:0 0 22px; text-align:left; }
+.sc13-pv-title{ font-family:Raleway,sans-serif; font-weight:900; font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:#FCEE0A; text-shadow:0 0 8px rgba(252,238,10,.6); margin:0 0 6px; text-align:center; }
+.sc13-pv-note{ font-family:Trebuchet MS,sans-serif; font-size:12.5px; line-height:1.55; color:rgba(236,240,255,.78); margin:0 auto 12px; max-width:440px; text-align:center; }
+.sc13-pv-pages{ display:flex; gap:12px; overflow-x:auto; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch; padding:2px 2px 10px; margin:0 0 4px; }
+.sc13-pv-page{ flex:0 0 86%; scroll-snap-align:center; margin:0; padding:0; border:1px solid rgba(0,240,255,.6); border-radius:12px; overflow:hidden; background:#15092A; box-shadow:0 0 10px rgba(0,240,255,.35); cursor:zoom-in; display:block; }
+.sc13-pv-page:nth-child(2){ border-color:rgba(255,0,200,.6); box-shadow:0 0 10px rgba(255,0,200,.35); }
+.sc13-pv-page img{ display:block; width:100%; height:auto; }
+.sc13-pv-page span{ display:block; font-family:Raleway,sans-serif; font-weight:800; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:#78FAFF; background:rgba(0,0,0,.85); padding:7px 10px; text-align:left; }
+.sc13-pv-swipe{ font-family:Raleway,sans-serif; font-size:11px; color:rgba(236,240,255,.6); text-align:center; margin:0 0 14px; }
+.sc13-pv-compare{ display:grid; grid-template-columns:1fr; gap:10px; margin:0 0 14px; }
+.sc13-pv-box{ padding:12px 14px; border-radius:12px; background:rgba(0,0,0,.6); border:1px solid rgba(0,240,255,.5); }
+.sc13-pv-box + .sc13-pv-box{ border-color:rgba(255,0,200,.6); box-shadow:0 0 10px rgba(255,0,200,.3); }
+.sc13-pv-box-tag{ display:block; font-family:Raleway,sans-serif; font-weight:900; font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:#00F0FF; margin-bottom:6px; }
+.sc13-pv-box + .sc13-pv-box .sc13-pv-box-tag{ color:#FF00C8; }
+.sc13-pv-box p{ font-family:Trebuchet MS,sans-serif; font-size:13.5px; line-height:1.55; color:rgba(236,240,255,.92); margin:0; }
+.sc13-pv-box strong{ color:#78FAFF; }
+.sc13-pv-toc{ padding:12px 14px; border-radius:12px; background:rgba(0,0,0,.6); border:1px solid rgba(179,0,255,.7); box-shadow:0 0 10px rgba(179,0,255,.35); }
+.sc13-pv-toc ol{ margin:0; padding:0 0 0 22px; font-family:Trebuchet MS,sans-serif; font-size:13.5px; line-height:1.5; color:rgba(236,240,255,.92); }
+.sc13-pv-toc li{ padding:3px 0; }
+.sc13-pv-toc li::marker{ color:#C77DFF; font-weight:900; }
+.sc13-pv-more{ font-family:Raleway,sans-serif; font-weight:800; font-size:12.5px; color:#FCEE0A; margin:8px 0 0; }
+.sc13-pv-zoom{ position:fixed; inset:0; z-index:99999; background:rgba(0,0,0,.92); display:none; align-items:center; justify-content:center; padding:16px; cursor:zoom-out; }
+.sc13-pv-zoom.on{ display:flex; }
+.sc13-pv-zoom img{ max-width:100%; max-height:88vh; border:1px solid rgba(0,240,255,.7); border-radius:10px; box-shadow:0 0 20px rgba(0,240,255,.5); }
+.sc13-pv-zoom-close{ position:absolute; top:12px; right:16px; font-family:Raleway,sans-serif; font-weight:900; font-size:13px; color:#fff; background:none; border:1px solid rgba(255,255,255,.5); border-radius:999px; padding:6px 12px; cursor:pointer; }
+@media (min-width:640px){ .sc13-pv-page{ flex:1 1 0; } .sc13-pv-pages{ overflow:visible; } .sc13-pv-swipe{ display:none; } .sc13-pv-compare{ grid-template-columns:1fr 1fr; } }
 .sc13-offer-includes-title{ font-family:Raleway,sans-serif; font-weight:900; font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:#00F0FF; margin:0 0 10px; }
 .sc13-offer-includes{ list-style:none; padding:0; margin:0 auto 16px; max-width:380px; text-align:left; font-family:Trebuchet MS,sans-serif; font-size:14px; line-height:1.55; color:rgba(236,240,255,.92); }
 .sc13-offer-includes li{ position:relative; padding:5px 0 5px 26px; }
@@ -369,6 +395,34 @@ footer a{ color:#FFFFFF !important; background:rgba(0,0,0,.55) !important; box-s
     <p class="sc13-offer-sub">Here's what already stands out in your free chart. Your full reading puts it all into words.</p>
 
     <div id="sc13OfferHighlights" class="sc13-offer-highlights"></div>
+
+    <div id="sc13Preview" class="sc13-pv">
+      <div class="sc13-pv-title">Preview Your Full Reading</div>
+      <p class="sc13-pv-note">These pages come from a <strong>fictional sample chart</strong> made with the same system that writes the paid readings. They are not a real customer's reading. Your reading is written for your own chart.</p>
+      <div class="sc13-pv-pages">
+        <button type="button" class="sc13-pv-page" onclick="sc13PreviewZoom(this)" aria-label="Enlarge sample cover page">
+          <img src="images/reading-sample-cover.webp" width="800" height="620" loading="lazy" decoding="async" alt="Sample reading cover page for a fictional chart, labeled SAMPLE READING">
+          <span>Sample cover</span>
+        </button>
+        <button type="button" class="sc13-pv-page" onclick="sc13PreviewZoom(this)" aria-label="Enlarge sample Sun section">
+          <img src="images/reading-sample-page.webp" width="800" height="481" loading="lazy" decoding="async" alt="Part of a sample Sun section from a fictional chart, labeled SAMPLE READING">
+          <span>Sample page &middot; Sun section (partial)</span>
+        </button>
+      </div>
+      <div class="sc13-pv-swipe">Swipe to see the sample page &rarr;</div>
+
+      <div id="sc13PreviewCompare" class="sc13-pv-compare"></div>
+
+      <div class="sc13-pv-toc">
+        <div class="sc13-pv-box-tag" style="color:#C77DFF">Inside your reading</div>
+        <ol id="sc13PreviewToc"></ol>
+        <p class="sc13-pv-more" id="sc13PreviewMore">+ 17 more sections &middot; sent to your email as a PDF</p>
+      </div>
+    </div>
+    <div id="sc13PreviewZoom" class="sc13-pv-zoom" onclick="sc13PreviewZoomClose()" role="dialog" aria-label="Sample page enlarged">
+      <button type="button" class="sc13-pv-zoom-close" onclick="sc13PreviewZoomClose()">Close &times;</button>
+      <img id="sc13PreviewZoomImg" src="" alt="">
+    </div>
 
     <div class="sc13-offer-includes-title">What you get for $25</div>
     <ul class="sc13-offer-includes">
@@ -692,7 +746,57 @@ function sc13RenderNotablePlacements(pData, ascInfo){
   var nm = (document.getElementById("iName") || {}).value || "";
   nm = nm.trim().split(/\s+/)[0] || "";
   if(title) title.textContent = nm ? nm + ", your chart is ready to be read." : "Your chart is ready to be read.";
+  sc13RenderReadingPreview(pData, ascInfo);
 }
+
+/* ---------- "Preview Your Full Reading": the visitor's own placements, framed as what the reading covers ---------- */
+function sc13RenderReadingPreview(pData, ascInfo){
+  var cmp = document.getElementById("sc13PreviewCompare");
+  var toc = document.getElementById("sc13PreviewToc");
+  if(!cmp || !toc || !pData) return;
+  function esc(t){ return String(t).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]; }); }
+  function ord(n){ var s=["th","st","nd","rd"], v=n%100; return n+(s[(v-20)%10]||s[v]||s[0]); }
+  function deg(p){ return (typeof p.degInSign === "number") ? " " + Math.floor(p.degInSign) + "°" : ""; }
+  function find(n){ return pData.find(function(p){ return p.name === n; }); }
+  var dn = {NorthNode:"North Node",SouthNode:"South Node",BlackMoonLilith:"Black Moon Lilith",PartOfFortune:"Part of Fortune",PartOfSpirit:"Part of Spirit"};
+  var angles = {Ascendant:1, MC:1, IC:1};
+  var sun = find("Sun"), moon = find("Moon"), lil = find("BlackMoonLilith"), eve = find("Eve");
+  var rising = ascInfo && ascInfo.sg ? ascInfo.sg.n : "";
+
+  var cmpHtml = "";
+  if(sun){
+    var trop = (typeof sc13TropicalSignOf === "function") ? sc13TropicalSignOf(sun.lon) : "";
+    var shows = "Sun in <strong>"+esc(sun.signN)+"</strong>"+deg(sun)+(sun.house ? ", House "+sun.house : "")+".";
+    if(trop && trop !== sun.signN) shows += " Traditional zodiac: "+esc(trop)+".";
+    var explains = (trop && trop !== sun.signN)
+      ? "What your "+esc(sun.signN)+" Sun means in the true sky, why it isn't the "+esc(trop)+" you were told"+(sun.house ? ", and what your "+ord(sun.house)+" house adds" : "")+"."
+      : "What your "+esc(sun.signN)+" Sun means for you"+(sun.house ? ", how it plays out in your "+ord(sun.house)+" house" : "")+", and how it connects to the rest of your chart.";
+    cmpHtml = '<div class="sc13-pv-box"><span class="sc13-pv-box-tag">Your free chart shows</span><p>'+shows+'</p></div>'
+            + '<div class="sc13-pv-box"><span class="sc13-pv-box-tag">Your reading explains</span><p>'+explains+'</p></div>';
+  }
+  cmp.innerHTML = cmpHtml;
+
+  var items = [];
+  var oph = pData.filter(function(p){ return p.signN === "Ophiuchus" && !angles[p.name]; });
+  var h13 = pData.filter(function(p){ return p.house === 13 && !angles[p.name]; });
+  if(oph.length) items.push("Your Ophiuchus placements: " + oph.map(function(p){ return esc(dn[p.name] || p.name); }).join(", "));
+  else items.push("Your True-Sky chart at a glance");
+  items.push("Your 13th House" + (h13.length ? " (" + h13.length + " placement" + (h13.length>1?"s":"") + ")" : ""));
+  if(sun) items.push("Your Sun in " + esc(sun.signN) + (sun.house ? ", House " + sun.house : ""));
+  if(rising) items.push("Your " + esc(rising) + " Rising");
+  if(moon) items.push("Your Moon in " + esc(moon.signN) + (moon.house ? ", House " + moon.house : ""));
+  if(lil && eve) items.push("Your Lilith &amp; Eve axis: Lilith in " + esc(lil.signN) + ", Eve in " + esc(eve.signN));
+  else items.push("Your Lilith &amp; Eve axis");
+  toc.innerHTML = items.map(function(t){ return "<li>" + t + "</li>"; }).join("");
+  var more = document.getElementById("sc13PreviewMore");
+  if(more) more.textContent = "+ " + Math.max(0, 23 - items.length) + " more sections · sent to your email as a PDF";
+}
+function sc13PreviewZoom(btn){
+  var img = btn && btn.querySelector("img"); var z = document.getElementById("sc13PreviewZoom"); var zi = document.getElementById("sc13PreviewZoomImg");
+  if(!img || !z || !zi) return;
+  zi.src = img.currentSrc || img.src; zi.alt = img.alt; z.classList.add("on");
+}
+function sc13PreviewZoomClose(){ var z = document.getElementById("sc13PreviewZoom"); if(z) z.classList.remove("on"); }
 
 /* ---------- Shareable chart-result image (organic/free advertising loop) ---------- */
 async function sc13ShareChart(){
