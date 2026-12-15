@@ -307,6 +307,26 @@ footer a{ color:#FFFFFF !important; background:rgba(0,0,0,.55) !important; box-s
 .sc13-pv-zoom img{ max-width:100%; max-height:88vh; border:1px solid rgba(0,240,255,.7); border-radius:10px; box-shadow:0 0 20px rgba(0,240,255,.5); }
 .sc13-pv-zoom-close{ position:absolute; top:12px; right:16px; font-family:Raleway,sans-serif; font-weight:900; font-size:13px; color:#fff; background:none; border:1px solid rgba(255,255,255,.5); border-radius:999px; padding:6px 12px; cursor:pointer; }
 @media (min-width:640px){ .sc13-pv-page{ flex:1 1 0; } .sc13-pv-pages{ overflow:visible; } .sc13-pv-swipe{ display:none; } .sc13-pv-compare{ grid-template-columns:1fr 1fr; } }
+.sc13-hero{ text-align:center; padding:10px 18px 4px; max-width:620px; margin:0 auto; }
+.sc13-hero-logo{ display:block; width:62%; max-width:300px; height:auto; margin:0 auto 10px; border-radius:10px; filter:drop-shadow(0 0 12px rgba(179,0,255,.85)) drop-shadow(0 0 9px rgba(0,240,255,.8)); }
+.sc13-hero-eyebrow{ font-family:Raleway,sans-serif; font-weight:900; font-size:11px; letter-spacing:.22em; text-transform:uppercase; color:#FCEE0A; text-shadow:0 0 8px rgba(252,238,10,.7); margin-bottom:6px; }
+h1.sc13-hero-title{ font-family:Cinzel,serif; font-weight:900; font-size:clamp(25px,7.4vw,40px); line-height:1.15; letter-spacing:.01em; color:#fff; margin:0 0 8px; text-shadow:0 0 10px rgba(0,240,255,.9),0 0 26px rgba(255,0,200,.55); }
+h1.sc13-hero-title span{ color:#78FAFF; }
+.sc13-hero-sub{ font-family:Raleway,sans-serif; font-size:clamp(14px,3.9vw,17px); line-height:1.5; color:rgba(236,240,255,.92); margin:0 auto 12px; max-width:460px; }
+.sc13-hero-steps{ list-style:none; padding:0; margin:0 auto 6px; max-width:440px; text-align:left; display:grid; gap:7px; }
+.sc13-hero-steps li{ display:flex; align-items:center; gap:10px; padding:8px 12px; border-radius:12px; background:rgba(0,0,0,.62); border:1px solid rgba(0,240,255,.45); box-shadow:0 0 8px rgba(0,240,255,.25); font-family:Raleway,sans-serif; font-size:14px; line-height:1.35; color:rgba(240,244,255,.95); }
+.sc13-hero-steps li:nth-child(2){ border-color:rgba(179,0,255,.6); box-shadow:0 0 8px rgba(179,0,255,.3); }
+.sc13-hero-steps li:nth-child(3){ border-color:rgba(255,0,200,.6); box-shadow:0 0 8px rgba(255,0,200,.3); }
+.sc13-hero-steps b{ flex:0 0 26px; height:26px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-family:Raleway,sans-serif; font-weight:900; font-size:13px; color:#000; background:#00F0FF; box-shadow:0 0 8px rgba(0,240,255,.9); }
+.sc13-hero-steps li:nth-child(2) b{ background:#C77DFF; box-shadow:0 0 8px rgba(179,0,255,.9); }
+.sc13-hero-steps li:nth-child(3) b{ background:#FF00C8; box-shadow:0 0 8px rgba(255,0,200,.9); }
+.sc13-hero-steps strong{ color:#78FAFF; font-weight:800; }
+.sc13-hero-steps li:nth-child(3) strong{ color:#FCEE0A; }
+@media (min-width:700px){ .sc13-hero-logo{ width:300px; } }
+.sc13-trust{ text-align:left; margin:14px 0 0; padding:12px 14px; border-radius:12px; background:rgba(0,0,0,.6); border:1px solid rgba(0,240,255,.4); }
+.sc13-trust-item{ font-family:Trebuchet MS,sans-serif; font-size:12.5px; line-height:1.55; color:rgba(236,240,255,.85); margin:0 0 9px; }
+.sc13-trust-item:last-child{ margin-bottom:0; }
+.sc13-trust-item b{ display:block; font-family:Raleway,sans-serif; font-weight:900; font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; color:#00F0FF; margin-bottom:2px; }
 .sc13-offer-includes-title{ font-family:Raleway,sans-serif; font-weight:900; font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:#00F0FF; margin:0 0 10px; }
 .sc13-offer-includes{ list-style:none; padding:0; margin:0 auto 16px; max-width:380px; text-align:left; font-family:Trebuchet MS,sans-serif; font-size:14px; line-height:1.55; color:rgba(236,240,255,.92); }
 .sc13-offer-includes li{ position:relative; padding:5px 0 5px 26px; }
@@ -345,11 +365,22 @@ footer a{ color:#FFFFFF !important; background:rgba(0,0,0,.55) !important; box-s
   </nav>
   <a class="sc13-nav-cta" href="#sc13BirthForm">CREATE MY FREE CHART</a>
 </header>
-<div class="cyber-banner"> <img src="images/starchart13-serpent-banner.jpg" alt="Star Chart 13 — 13-sign astrology with Ophiuchus, StarChart13.com" width="1200" height="800" style="display:block;width:100%;max-width:600px;height:auto;margin:0 auto;border-radius:10px;"> </div>
+<section class="sc13-hero" aria-labelledby="sc13HeroTitle">
+  <picture>
+    <source srcset="images/starchart13-serpent-banner.webp" type="image/webp">
+    <img class="sc13-hero-logo" src="images/starchart13-serpent-banner.jpg" alt="Star Chart 13 — 13-sign astrology with Ophiuchus, StarChart13.com" width="1200" height="800" fetchpriority="high">
+  </picture>
+  <div class="sc13-hero-eyebrow">13 Signs &middot; 13 Houses &middot; Ophiuchus</div>
+  <h1 class="sc13-hero-title" id="sc13HeroTitle">Your Birth Chart in the <span>Real Sky</span></h1>
+  <p class="sc13-hero-sub">A free 13-sign birth chart that shows the actual constellations your planets were in when you were born.</p>
+  <ol class="sc13-hero-steps">
+    <li><b>1</b><span>Explore your chart with <strong>13 zodiac signs</strong> and <strong>13 houses</strong></span></li>
+    <li><b>2</b><span>See where your planets were in the <strong>real constellations</strong></span></li>
+    <li><b>3</b><span>Create your chart <strong>free</strong>, then get your full personalized PDF reading for <strong>$25</strong> if you want it</span></li>
+  </ol>
+</section>
 
-<h1 class="sc13-sr-only">Star Chart 13: Free 13-Sign True-Sky Birth Chart Calculator with Ophiuchus</h1>
-
-<div class="wrap"> <div class="card birth-card" id="sc13BirthForm"> <h2 class="card-title">Create Your True-Sky Birth Chart</h2> <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px;"> <div class="field" style="margin-bottom:0;"> <label for="iName" style="opacity:.6;font-size:9px;">Name</label> <input id="iName" placeholder="Optional"/> </div> <div class="field" style="margin-bottom:0;"> <label for="cityInput">Birth City</label> <div class="ac-wrap"> <input id="cityInput" placeholder="e.g. Kansas City" autocomplete="off" oninput="citySearch(this.value)" onblur="setTimeout(closeAC,250)" onkeydown="cityInputKeydown(event)"/> <div class="ac-drop" id="acDrop"></div> </div> </div> </div> <div class="field"> <label for="iDate">Birth Date</label> <input id="iDate" type="date" onchange="syncDateHidden()"/> </div> <div class="field"> <label id="birthTimeLabel">Birth Time</label> <input id="iTime" type="hidden"/> <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"> <select id="tHour" aria-label="Hour" style="padding:11px 6px;font-size:16px;background:rgba(0,0,0,.75);border:1px solid rgba(252,238,10,.35);border-radius:12px;color:#fff;" onchange="syncTimeHidden()"></select> <select id="tMin" aria-label="Minute" style="padding:11px 6px;font-size:16px;background:rgba(0,0,0,.75);border:1px solid rgba(252,238,10,.35);border-radius:12px;color:#fff;" onchange="syncTimeHidden()"></select> <select id="tAmPm" aria-label="AM or PM" style="padding:11px 6px;font-size:16px;background:rgba(0,0,0,.75);border:1px solid rgba(252,238,10,.35);border-radius:12px;color:#fff;" onchange="syncTimeHidden()"><option value="">AM/PM</option><option value="AM">AM</option><option value="PM">PM</option></select> </div> <div style="margin-top:5px;font-size:10px;color:rgba(236,240,255,0.85);font-family:Raleway,sans-serif;letter-spacing:.06em"> Use your exact birth time if known. An estimate is okay. </div> </div> <input id="iHour" type="hidden"/> <input id="iMin" type="hidden"/> <div style="display:none"> <input id="iLat" type="number" step="0.0001"/> <input id="iLon" type="number" step="0.0001"/> </div> <input id="iTz" type="hidden"/> <div class="presets" style="margin-bottom:10px;justify-content:center;"> <button class="pbtn" onclick="clearAll()" style="opacity:.55;padding:6px 12px;font-size:11px;background:transparent;box-shadow:none;">&#10005; Clear</button> </div> <div class="sc13-advanced"> <div class="presets" style="margin-bottom:12px"> <button class="pbtn" id="sc13KatyBtn" onclick="loadPreset()" style="display:none;">&#9733; Katy</button> </div> <div style="text-align:center;margin-bottom:10px"> <button onclick="useBrowserTZ()" style="background:rgba(0,240,255,.08);border:1px solid rgba(252,238,10,.3);color:#00F0FF;padding:8px 14px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;letter-spacing:.04em"> &#127760; Use Device Timezone </button> <div style="font-size:9px;color:rgba(0,240,255,.35);margin-top:4px"> If city search or timezone fails, tap this to use your phone's timezone </div> </div> </div> <div class="chart-btn-wrap" style="margin-top:4px;"> <button type="button" id="btnCalcDraw" onclick="goWithSpin()" class="calc-btn sc13-sparkle-btn" aria-label="Create My Free Chart"> ✨ CREATE MY FREE CHART ✨ </button> </div>
+<div class="wrap"> <div class="card birth-card" id="sc13BirthForm"> <h2 class="card-title">Create Your True-Sky Birth Chart</h2> <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px;"> <div class="field" style="margin-bottom:0;"> <label for="iName" style="opacity:.6;font-size:9px;">Name</label> <input id="iName" placeholder="Optional"/> </div> <div class="field" style="margin-bottom:0;"> <label for="cityInput">Birth City</label> <div class="ac-wrap"> <input id="cityInput" placeholder="e.g. Kansas City" autocomplete="off" oninput="citySearch(this.value)" onblur="setTimeout(closeAC,250)" onkeydown="cityInputKeydown(event)"/> <div class="ac-drop" id="acDrop"></div> </div> </div> </div> <div class="field"> <label for="iDate">Birth Date</label> <input id="iDate" type="date" onchange="syncDateHidden()"/> </div> <div class="field"> <label id="birthTimeLabel">Birth Time</label> <input id="iTime" type="hidden"/> <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"> <select id="tHour" aria-label="Hour" style="padding:11px 6px;font-size:16px;background:rgba(0,0,0,.75);border:1px solid rgba(252,238,10,.35);border-radius:12px;color:#fff;" onchange="syncTimeHidden()"></select> <select id="tMin" aria-label="Minute" style="padding:11px 6px;font-size:16px;background:rgba(0,0,0,.75);border:1px solid rgba(252,238,10,.35);border-radius:12px;color:#fff;" onchange="syncTimeHidden()"></select> <select id="tAmPm" aria-label="AM or PM" style="padding:11px 6px;font-size:16px;background:rgba(0,0,0,.75);border:1px solid rgba(252,238,10,.35);border-radius:12px;color:#fff;" onchange="syncTimeHidden()"><option value="">AM/PM</option><option value="AM">AM</option><option value="PM">PM</option></select> </div> <div style="margin-top:5px;font-size:10px;color:rgba(236,240,255,0.85);font-family:Raleway,sans-serif;letter-spacing:.06em"> Use your exact birth time if known. An estimate is okay. If left blank, 12:00 AM is used. </div> </div> <input id="iHour" type="hidden"/> <input id="iMin" type="hidden"/> <div style="display:none"> <input id="iLat" type="number" step="0.0001"/> <input id="iLon" type="number" step="0.0001"/> </div> <input id="iTz" type="hidden"/> <div class="presets" style="margin-bottom:10px;justify-content:center;"> <button class="pbtn" onclick="clearAll()" style="opacity:.55;padding:6px 12px;font-size:11px;background:transparent;box-shadow:none;">&#10005; Clear</button> </div> <div class="sc13-advanced"> <div class="presets" style="margin-bottom:12px"> <button class="pbtn" id="sc13KatyBtn" onclick="loadPreset()" style="display:none;">&#9733; Katy</button> </div> <div style="text-align:center;margin-bottom:10px"> <button onclick="useBrowserTZ()" style="background:rgba(0,240,255,.08);border:1px solid rgba(252,238,10,.3);color:#00F0FF;padding:8px 14px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;letter-spacing:.04em"> &#127760; Use Device Timezone </button> <div style="font-size:9px;color:rgba(0,240,255,.35);margin-top:4px"> If city search or timezone fails, tap this to use your phone's timezone </div> </div> </div> <div class="chart-btn-wrap" style="margin-top:4px;"> <button type="button" id="btnCalcDraw" onclick="goWithSpin()" class="calc-btn sc13-sparkle-btn" aria-label="Create My Free Chart"> ✨ CREATE MY FREE CHART ✨ </button> </div>
 <div class="status st-wait" id="st">Enter your birth information, then create your chart.</div>
 <div id="sc13PlotTwist" style="display:none;"></div>
 </div>
@@ -437,7 +468,12 @@ footer a{ color:#FFFFFF !important; background:rgba(0,0,0,.55) !important; box-s
     <button type="button" id="sc13PrepareBtn" onclick="sc13PrepareDetailedReading()" class="sc13-offer-btn">
       GET MY $25 READING
     </button>
-    <div class="sc13-offer-secure">Secure checkout with Stripe &middot; Your PDF is emailed to you automatically</div>
+    <div class="sc13-offer-secure">Secure checkout with Stripe &middot; One-time payment, no subscription</div>
+    <div class="sc13-trust">
+      <p class="sc13-trust-item"><b>Delivery</b>Your PDF reading is emailed to you automatically after payment, usually within a few minutes.</p>
+      <p class="sc13-trust-item"><b>How your reading is written</b>Star Chart 13 calculates every placement, house and aspect in your chart. An AI writing system then turns those exact chart details into your written interpretation, and it is laid out as a designed PDF. It is not hand-written by a human astrologer.</p>
+      <p class="sc13-trust-item"><b>Don't know your birth time?</b>You can still create a chart. If the time is left blank, the calculator uses 12:00 AM (midnight); an estimate works too. Your Sun and most planet signs usually stay the same either way, but your Rising sign, Midheaven, house placements and sometimes your Moon sign depend on the exact time. Your reading is written from the time you enter.</p>
+    </div>
     <div id="sc13ReadingProductMsg" class="sc13-offer-msg">
       Generate your free chart first. Payment is connected after the report data is prepared.
     </div>
@@ -1938,7 +1974,15 @@ window.addEventListener("DOMContentLoaded", sc13BuildDials);
   </details>
   <details class="sc13-faq-item">
     <summary>How do I get my reading after I pay?</summary>
-    <p>Pay through Stripe and your PDF reading is emailed to you automatically.</p>
+    <p>Pay through Stripe and your PDF reading is emailed to you automatically, usually within a few minutes.</p>
+  </details>
+  <details class="sc13-faq-item">
+    <summary>Who writes the reading?</summary>
+    <p>Star Chart 13 calculates your 13-sign, 13-house chart. An AI writing system then turns your exact placements, houses and aspects into a written interpretation, laid out as a designed PDF. It is not hand-written by a human astrologer.</p>
+  </details>
+  <details class="sc13-faq-item">
+    <summary>What if I don't know my birth time?</summary>
+    <p>You can still create a chart. If the time is left blank, the calculator uses 12:00 AM (midnight), or you can enter your best estimate. Your Rising sign, Midheaven, houses and sometimes your Moon sign depend on the exact time, so they may not be accurate without it. Your reading is written from the time you enter.</p>
   </details>
   <details class="sc13-faq-item">
     <summary>What if something goes wrong with my order?</summary>
