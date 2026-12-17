@@ -788,24 +788,52 @@ function buildPointColorByName(payload) {
    and retrograde flagged in red -- not the plain monochrome table this used
    to be. */
 function drawPlacementsTable(cursor, payload) {
-  // Keep the whole table on one page instead of leaving two rows under the wheel.
-  cursor.ensureSpace(14 + 30 + ((payload.points || []).length + 1) * 21);
+  // Two columns of two-line entries -- line 1: point (in its planet color),
+  // house and Rx; line 2: true-sky and tropical positions in their sign colors.
+  // Lets the type stay large without the table running down a whole page.
+  const points = payload.points || [];
+  const gap = 16;
+  const colWidth = (PAGE_SIZE[0] - MARGIN * 2 - gap) / 2;
+  const entryHeight = 38;
+  cursor.ensureSpace(14 + 30 + Math.ceil(points.length / 2) * entryHeight);
   cursor.heading("Placements Reference", 14);
-  const widths = [126, 50, 140, 140, 48];
-  cursor.row(["Point", "House", "True Sky", "Tropical", "Rx"], widths, { bold: true, size: 11.5 });
-  (payload.points || []).forEach((p, i) => {
-    cursor.coloredRow(
-      [
-        { text: p.name, color: colorForPoint(p.key), bold: true },
-        { text: p.house },
-        { text: `${p.trueSky.constellation} ${Math.floor(p.trueSky.degree)}°`, color: colorForSign(p.trueSky.constellation), bold: true },
-        { text: `${p.tropical.sign} ${Math.floor(p.tropical.degree)}°`, color: colorForSign(p.tropical.sign), bold: true },
-        { text: p.retrograde ? "Rx" : "", color: RX_RED, bold: true },
-      ],
-      widths,
-      { band: i % 2 === 1 }
-    );
-  });
+  const bold = cursor.boldFont;
+  const reg = cursor.font;
+  for (let i = 0; i < points.length; i += 2) {
+    cursor.ensureSpace(entryHeight);
+    [points[i], points[i + 1]].forEach((p, col) => {
+      if (!p) return;
+      const x0 = MARGIN + col * (colWidth + gap);
+      const top = cursor.y;
+      if ((i / 2) % 2 === 1) {
+        cursor.page.drawRectangle({ x: x0 - 4, y: top - entryHeight + 17, width: colWidth + 8, height: entryHeight, color: BOX_BG });
+      }
+      // line 1
+      let x = x0;
+      const draw = (text, font, size, color, y) => {
+        cursor.page.drawText(text, { x, y, size, font, color });
+        x += font.widthOfTextAtSize(text, size);
+      };
+      draw(String(p.name ?? ""), bold, 11.5, colorForPoint(p.key), top);
+      draw(`   House ${p.house}`, reg, 11, MUTED, top);
+      if (p.retrograde) draw("   Rx", bold, 11, RX_RED, top);
+      // line 2 -- shrink a little only if a long pair of signs would overflow
+      const ts = `${p.trueSky.constellation} ${Math.floor(p.trueSky.degree)}\u00b0`;
+      const tr = `${p.tropical.sign} ${Math.floor(p.tropical.degree)}\u00b0`;
+      let size = 11;
+      const width = (sz) =>
+        reg.widthOfTextAtSize("True Sky ", sz - 1.5) + bold.widthOfTextAtSize(ts, sz) +
+        reg.widthOfTextAtSize("   Tropical ", sz - 1.5) + bold.widthOfTextAtSize(tr, sz);
+      while (size > 9 && width(size) > colWidth) size -= 0.5;
+      x = x0;
+      const y2 = top - 15;
+      draw("True Sky ", reg, size - 1.5, MUTED, y2);
+      draw(ts, bold, size, colorForSign(p.trueSky.constellation), y2);
+      draw("   Tropical ", reg, size - 1.5, MUTED, y2);
+      draw(tr, bold, size, colorForSign(p.tropical.sign), y2);
+    });
+    cursor.y -= entryHeight;
+  }
 }
 
 function drawAllHousesTable(cursor, facts) {
