@@ -481,6 +481,30 @@ ${rows || "<p>No orders yet.</p>"}
 </body></html>`;
 }
 
+/* Minimum pre-discount price (in cents) a checkout must carry for each product, so an
+   order prepared for the $25 reading can't be fulfilled by a cheaper payment link that
+   happens to post to this same webhook (every link on the Stripe account does). */
+const MIN_SUBTOTAL_CENTS = {
+  "starchart13-detailed-reading": 2500,
+  "starchart13-mini-reading": 700,
+};
+const EVENT_TTL_SECONDS = 60 * 60 * 24 * 7;
+
+function logWebhook(outcome, details) {
+  // One line per webhook delivery, no customer email or birth data -- just enough to
+  // trace a delivery in the Cloudflare logs.
+  console.log(JSON.stringify({ webhook: outcome, ...details }));
+}
+
+/* Stripe webhook. The only path from a real payment to fulfillment: nothing here
+   generates or emails a PDF -- after the signature checks out it only marks the order
+   PAID, and the scheduled sweep does the slow work. Status codes:
+     400  signature missing/invalid/too old, or a body that isn't JSON (never retried
+          usefully, so Stripe can give up on it)
+     500  our own problem (missing signing secret, KV failure) -- Stripe retries, and
+          the order is not lost
+     200  everything else: processed, ignored event type, unpaid session, duplicate
+          delivery, or a payment needing manual review (owner is alerted) */
 async function handleWebhook(request, env, ctx) {
   const signature = request.headers.get("stripe-signature");
   const rawBody = await request.text();
@@ -489,65 +513,131 @@ async function handleWebhook(request, env, ctx) {
   try {
     event = await verifyStripeSignature(rawBody, signature, env.STRIPE_WEBHOOK_SECRET);
   } catch (err) {
-    console.error("Stripe signature verification failed", err.message);
-    return new Response("Signature verification failed", { status: 400 });
+    if (err.isConfigError) {
+      console.error(JSON.stringify({ webhook: "config_error", error: err.message }));
+      return new Response("Webhook not configured", { status: 500 });
+    }
+    console.warn(JSON.stringify({ webhook: "rejected", reason: err.message }));
+    return new Response("Invalid signature", { status: 400 });
   }
 
-  // Only a Checkout Session with payment actually collected triggers fulfillment.
+  const base = { eventId: event.id, type: event.type };
+
+  if (event.type !== "checkout.session.completed" && event.type !== "checkout.session.async_payment_succeeded") {
+    logWebhook("ignored_event_type", base);
+    return new Response("ignored", { status: 200 });
+  }
+
+  // Event-level de-duplication: Stripe redelivers the same event id when it didn't
+  // get a quick 2xx, and can occasionally send one twice. The order-status checks in
+  // markPaid are the real guard; this just short-circuits known repeats early.
+  const eventKey = `event:${event.id}`;
+  if (event.id && (await env.ORDERS.get(eventKey))) {
+    logWebhook("duplicate_event", base);
+    return new Response("duplicate", { status: 200 });
+  }
+
+  const session = event.data?.object || {};
   // Instant methods (card, Apple Pay, Cash App Pay) arrive as checkout.session.completed
-  // with payment_status "paid". Delayed methods (bank / ACH debit) arrive first as
-  // checkout.session.completed with payment_status "unpaid", then days later as a
-  // separate checkout.session.async_payment_succeeded event once the money clears.
-  if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
-    const session = event.data.object;
-    if (session.payment_status === "paid") {
-      // Just mark the order PAID (a couple of fast KV writes) and acknowledge the webhook.
-      // The slow work (AI writing, PDF, email) happens on the next scheduled() sweep, not
-      // here -- see the comment on STALE_GENERATING_MS above for why.
-      ctx.waitUntil(markPaid(env, session));
-    } else {
-      console.log("checkout.session.completed received but not yet paid", session.id, session.payment_status);
+  // with payment_status "paid". Delayed methods (bank debit) arrive as completed+"unpaid",
+  // then later as async_payment_succeeded. "no_payment_required" only happens with a
+  // 100%-off promotion code, which only the owner can create, so it's fulfilled too.
+  const paid = session.payment_status === "paid" || session.payment_status === "no_payment_required";
+  if (!paid) {
+    logWebhook("not_paid_yet", { ...base, sessionId: session.id, paymentStatus: session.payment_status });
+    return new Response("not paid", { status: 200 });
+  }
+
+  let outcome;
+  try {
+    // Awaited, not waitUntil'd: it's only a few KV reads/writes, and if any of them
+    // fails Stripe must get a 500 so it retries, rather than a 200 for an order that
+    // was never actually marked PAID.
+    outcome = await markPaid(env, session);
+  } catch (err) {
+    console.error(JSON.stringify({ webhook: "error", ...base, sessionId: session.id, error: err.message }));
+    return new Response("Temporary error, please retry", { status: 500 });
+  }
+
+  if (event.id) {
+    try {
+      await env.ORDERS.put(eventKey, outcome, { expirationTtl: EVENT_TTL_SECONDS });
+    } catch (e) {
+      // Not fatal: the order-status checks still stop a repeat from double-processing.
+      console.warn(JSON.stringify({ webhook: "event_record_failed", ...base, error: e.message }));
     }
   }
-
-  return new Response("ok", { status: 200 });
+  logWebhook(outcome, { ...base, sessionId: session.id, orderId: session.client_reference_id || null });
+  return new Response(outcome, { status: 200 });
 }
 
+/* Returns a short outcome code for the log/response. Throws only for transient
+   failures (KV), which become a 500 so Stripe retries. */
 async function markPaid(env, session) {
   const orderId = session.client_reference_id;
   const email = session.customer_details?.email || session.customer_email;
   const stripeSessionId = session.id;
 
   if (!orderId) {
-    console.error("Checkout session had no client_reference_id", stripeSessionId);
-    await alertOwner(env, { orderRef: stripeSessionId, email, error: "Checkout session had no client_reference_id — cannot locate chart data." });
-    return;
+    // Other payment links on the same Stripe account (e.g. the Back2Me quest) post here
+    // too and never carry an order id. Only alert when it was a reading link, where a
+    // missing id really means a paid customer whose chart can't be found.
+    const readingLinks = String(env.READING_PAYMENT_LINKS || "").split(",").map((l) => l.trim()).filter(Boolean);
+    if (readingLinks.length && session.payment_link && !readingLinks.includes(session.payment_link)) {
+      return "not_a_reading_checkout";
+    }
+    await alertOwner(env, { orderRef: stripeSessionId, email, error: "Reading checkout was paid but had no client_reference_id — cannot locate chart data. Fulfill manually." });
+    return "missing_order_id";
   }
 
   const order = await getOrder(env, orderId);
   if (!order) {
-    console.error("No stored order found for orderId", orderId, stripeSessionId);
-    await alertOwner(env, { orderRef: stripeSessionId, email, error: `No stored order found for order id ${orderId}.` });
-    return;
+    await alertOwner(env, { orderRef: stripeSessionId, email, error: `Paid checkout, but no stored order found for order id ${orderId}. Fulfill manually.` });
+    return "order_not_found";
   }
 
-  // Idempotency: Stripe retries webhooks it didn't get a fast 2xx for, and can also send
-  // the same logical event more than once. Only a PREPARED or already-PAID order (e.g. a
-  // retried delivery of the same event) should be (re)marked here -- anything further
-  // along is already being swept or finished.
+  // Same order, already tied to this checkout session and past PREPARED: a repeat.
+  if (order.stripeSessionId === stripeSessionId && order.status !== STATUS.PREPARED) {
+    return "duplicate_session";
+  }
+
+  // A *different* paid session for an order that's already paid or further along means
+  // the customer paid twice (two tabs, back button). Never fulfill twice -- tell the
+  // owner so the extra payment can be refunded.
+  if (order.stripeSessionId && order.stripeSessionId !== stripeSessionId) {
+    await alertOwner(env, {
+      orderRef: stripeSessionId,
+      email,
+      error: `Possible double payment: order ${orderId} was already paid with session ${order.stripeSessionId}. Not fulfilled again — check Stripe and refund the extra payment.`,
+    });
+    return "possible_double_payment";
+  }
+
+  // Anything other than PREPARED/PAID is already being swept or finished.
   if (order.status !== STATUS.PREPARED && order.status !== STATUS.PAID) {
-    console.log("Order already past PAID — skipping duplicate webhook", orderId, stripeSessionId);
-    return;
+    return "already_processing";
   }
 
   if (!email) {
-    console.error("Checkout session had no customer email", orderId, stripeSessionId);
     await setStatus(env, order, STATUS.FAILED, { lastError: "Checkout session had no customer email", stripeSessionId });
     await alertOwner(env, { orderRef: stripeSessionId, email, error: "Checkout session had no customer email" });
-    return;
+    return "missing_email";
+  }
+
+  // Price check: the order's product must match what was actually paid for (before any
+  // discount), so a cheaper payment link can't unlock the $25 reading. Held for review
+  // rather than refused -- the owner can push it through with /admin/resend.
+  const minCents = MIN_SUBTOTAL_CENTS[order.payload?.schema];
+  const subtotal = typeof session.amount_subtotal === "number" ? session.amount_subtotal : null;
+  if (minCents && subtotal !== null && subtotal < minCents) {
+    const msg = `Paid ${subtotal / 100} ${String(session.currency || "").toUpperCase()} but this order is for a product priced at ${minCents / 100} USD — held for manual review, not fulfilled.`;
+    await setStatus(env, order, STATUS.FAILED, { lastError: msg, stripeSessionId, customerEmail: email });
+    await alertOwner(env, { orderRef: stripeSessionId, email, error: msg });
+    return "amount_mismatch_held";
   }
 
   await setStatus(env, order, STATUS.PAID, { stripeSessionId, customerEmail: email });
+  return "marked_paid";
 }
 
 /* Scans every stored order for ones ready to process: newly PAID orders, plus any order
@@ -569,7 +659,12 @@ async function sweepOrders(env) {
     cursor = page.cursor;
   }
 
-  for (const order of dueOrders) {
+  for (const listed of dueOrders) {
+    // Re-read right before starting: an earlier order in this loop can take minutes,
+    // and another sweep may have picked this one up meanwhile.
+    const order = (await getOrder(env, listed.orderId)) || listed;
+    const stillStale = order.status === STATUS.GENERATING && Date.now() - new Date(order.updatedAt).getTime() > STALE_GENERATING_MS;
+    if (order.status !== STATUS.PAID && !stillStale) continue;
     await processOrder(env, order);
   }
 }
@@ -607,6 +702,7 @@ async function processOrder(env, order) {
       // available so this gets caught and fixed instead of discovered by a customer.
       console.error("AI interpretation failed twice — holding order instead of sending placeholder PDF:", interpretationError?.message);
       await sendHoldingEmail(env, {
+        idempotencyKey: `sc13-hold-${order.orderId}-a${order.attempts}`,
         toEmail: email,
         customerName: order.payload.customer?.name,
         orderRef: stripeSessionId,
@@ -628,6 +724,9 @@ async function processOrder(env, order) {
 
     order = await setStatus(env, order, STATUS.EMAILING);
     await sendReadingEmail(env, {
+      // Same order + same attempt number = same key, so two overlapping sweeps can't
+      // both deliver. An admin resend bumps the attempt count, so it still goes out.
+      idempotencyKey: `sc13-reading-${order.orderId}-a${order.attempts}`,
       toEmail: email,
       customerName: order.payload.customer?.name,
       pdfBytes,

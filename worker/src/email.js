@@ -2,7 +2,7 @@ import { fetchWithTimeout } from "./http.js";
 
 const RESEND_TIMEOUT_MS = 30000;
 
-export async function sendReadingEmail(env, { toEmail, customerName, pdfBytes, orderRef, productName, filename }) {
+export async function sendReadingEmail(env, { toEmail, customerName, pdfBytes, orderRef, productName, filename, idempotencyKey }) {
   const pdfBase64 = bytesToBase64(pdfBytes);
   const product = productName || "Star Chart 13 Detailed Reading";
   const attachmentName = filename || "Lilith-and-Eve-Astrology-Detailed-Reading.pdf";
@@ -11,6 +11,9 @@ export async function sendReadingEmail(env, { toEmail, customerName, pdfBytes, o
     headers: {
       Authorization: `Bearer ${env.RESEND_API_KEY}`,
       "Content-Type": "application/json",
+      // Resend refuses to send a second email with the same key (24-hour window), so
+      // two overlapping sweeps or a retried attempt can never double-send the same delivery.
+      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
     },
     body: JSON.stringify({
       from: env.FROM_EMAIL || "Star Chart 13 <readings@starchart13.com>",
@@ -39,13 +42,16 @@ export async function sendReadingEmail(env, { toEmail, customerName, pdfBytes, o
 /* Sent to the customer instead of a reading when the AI-written interpretation fails --
    never ship a PDF full of placeholder text. Keeps the customer informed (and bcc'd to
    the owner as a record) while the owner finishes the order manually. */
-export async function sendHoldingEmail(env, { toEmail, customerName, orderRef, productName }) {
+export async function sendHoldingEmail(env, { toEmail, customerName, orderRef, productName, idempotencyKey }) {
   const product = productName || "Star Chart 13 reading";
   const resp = await fetchWithTimeout("https://api.resend.com/emails", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${env.RESEND_API_KEY}`,
       "Content-Type": "application/json",
+      // Resend refuses to send a second email with the same key (24-hour window), so
+      // two overlapping sweeps or a retried attempt can never double-send the same delivery.
+      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
     },
     body: JSON.stringify({
       from: env.FROM_EMAIL || "Star Chart 13 <readings@starchart13.com>",
