@@ -723,7 +723,7 @@ async function processOrder(env, order) {
     order = await setStatus(env, order, STATUS.GENERATED);
 
     order = await setStatus(env, order, STATUS.EMAILING);
-    await sendReadingEmail(env, {
+    const sendResult = await sendReadingEmail(env, {
       // Same order + same attempt number = same key, so two overlapping sweeps can't
       // both deliver. An admin resend bumps the attempt count, so it still goes out.
       idempotencyKey: `sc13-reading-${order.orderId}-a${order.attempts}`,
@@ -734,6 +734,21 @@ async function processOrder(env, order) {
       productName: order.payload.product?.name,
       filename: isMini ? "Lilith-and-Eve-Placement-Reading.pdf" : "Lilith-and-Eve-Astrology-Detailed-Reading.pdf",
     });
+
+    if (sendResult?.duplicateBlocked) {
+      // A parallel run already delivered (or is delivering) this exact attempt. Don't
+      // overwrite its result; only finish the record if it's still unfinished.
+      await sleep(3000);
+      const fresh = await getOrder(env, order.orderId);
+      if (fresh && fresh.status !== STATUS.FULFILLED) {
+        await setStatus(env, fresh, STATUS.FULFILLED, {
+          lastError: null,
+          interpretation: fresh.interpretation || interpretation,
+          note: "Duplicate send blocked by Resend; delivered by a parallel run.",
+        });
+      }
+      return;
+    }
 
     // Save the actual written reading onto the order record -- this is the only place
     // that text ever existed outside the one-time email, so without this a completed

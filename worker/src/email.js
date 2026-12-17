@@ -35,8 +35,15 @@ export async function sendReadingEmail(env, { toEmail, customerName, pdfBytes, o
   }, RESEND_TIMEOUT_MS);
   if (!resp.ok) {
     const text = await resp.text();
+    if (isIdempotencyRejection(resp.status, text, idempotencyKey)) {
+      // Resend already has (or is sending) an email under this key -- that's the
+      // duplicate guard working, not a failed delivery.
+      console.log(JSON.stringify({ email: "duplicate_send_blocked", idempotencyKey, status: resp.status }));
+      return { duplicateBlocked: true };
+    }
     throw new Error(`Resend API error ${resp.status}: ${text}`);
   }
+  return { duplicateBlocked: false };
 }
 
 /* Sent to the customer instead of a reading when the AI-written interpretation fails --
@@ -69,8 +76,15 @@ export async function sendHoldingEmail(env, { toEmail, customerName, orderRef, p
   }, RESEND_TIMEOUT_MS);
   if (!resp.ok) {
     const text = await resp.text();
+    if (isIdempotencyRejection(resp.status, text, idempotencyKey)) {
+      // Resend already has (or is sending) an email under this key -- that's the
+      // duplicate guard working, not a failed delivery.
+      console.log(JSON.stringify({ email: "duplicate_send_blocked", idempotencyKey, status: resp.status }));
+      return { duplicateBlocked: true };
+    }
     throw new Error(`Resend API error ${resp.status}: ${text}`);
   }
+  return { duplicateBlocked: false };
 }
 
 /* Safety net: if anything upstream fails, the site owner gets emailed instead of the
@@ -118,4 +132,11 @@ function escapeHtml(s) {
     '"': "&quot;",
     "'": "&#39;",
   }[c]));
+}
+
+/* Resend answers 409 when an Idempotency-Key is reused: "invalid_idempotent_request"
+   (same key, different body -- e.g. a parallel run wrote slightly different text) or
+   "concurrent_idempotent_requests" (same key still in flight). */
+function isIdempotencyRejection(status, text, idempotencyKey) {
+  return !!idempotencyKey && status === 409 && /idempoten/i.test(text || "");
 }
