@@ -445,6 +445,14 @@ class Cursor {
     });
     this.y -= rowHeight;
   }
+  /* Start the next section on the same page when there is room for its heading
+     and a good few lines of text; otherwise move to a new page. Replaces the old
+     fixed page breaks that left many pages half empty. */
+  sectionBreak() {
+    if (PAGE_SIZE[1] - MARGIN - this.y < 40) return; // already at the top of a page
+    this.ensureSpace(200);
+    if (PAGE_SIZE[1] - MARGIN - this.y > 40) this.y -= 22;
+  }
   spacer(h = 10) {
     this.y -= h;
   }
@@ -475,14 +483,14 @@ export async function buildReadingPdf(payload, interpretation) {
   drawPlacementsTable(cursor, payload);
   drawAspectsTable(cursor, payload);
 
-  cursor.newPage();
+  cursor.sectionBreak();
   cursor.heading("Your True-Sky Chart at a Glance", 17, { kicker: "SECTION 1" });
   cursor.sectionText(sections.chartGlance);
   if (facts.hasStelliums) {
     cursor.boldDataLine(`Stelliums detected: ${describeStelliums(facts.stelliums)}`);
   }
 
-  cursor.newPage();
+  cursor.sectionBreak();
   cursor.heading("Ophiuchus: The Hidden Thirteenth Sign", 17, { kicker: "SECTION 2" });
   cursor.sectionText(sections.ophiuchusSection);
 
@@ -493,7 +501,7 @@ export async function buildReadingPdf(payload, interpretation) {
   // Every planet and point below gets its own heading and its own section --
   // never two points folded into one paragraph the way "Core Self: Sun &
   // Ascendant" or "Outer Planets: Uranus, Neptune & Pluto" used to.
-  cursor.newPage();
+  cursor.sectionBreak();
   cursor.heading("Sun", 16, { kicker: "SECTION 4" });
   drawPointDataLine(cursor, payload, "Sun", "Sun");
   cursor.sectionText(sections.sunSection);
@@ -504,7 +512,7 @@ export async function buildReadingPdf(payload, interpretation) {
   drawPointDataLine(cursor, payload, "Moon", "Moon");
   cursor.sectionText(sections.moonSection);
 
-  cursor.newPage();
+  cursor.sectionBreak();
   cursor.heading("Mercury", 16, { kicker: "SECTION 7" });
   drawPointDataLine(cursor, payload, "Mercury", "Mercury");
   cursor.sectionText(sections.mercurySection);
@@ -515,7 +523,7 @@ export async function buildReadingPdf(payload, interpretation) {
   drawPointDataLine(cursor, payload, "Mars", "Mars");
   cursor.sectionText(sections.marsSection);
 
-  cursor.newPage();
+  cursor.sectionBreak();
   cursor.heading("Jupiter", 16, { kicker: "SECTION 10" });
   drawPointDataLine(cursor, payload, "Jupiter", "Jupiter");
   cursor.sectionText(sections.jupiterSection);
@@ -523,7 +531,7 @@ export async function buildReadingPdf(payload, interpretation) {
   drawPointDataLine(cursor, payload, "Saturn", "Saturn");
   cursor.sectionText(sections.saturnSection);
 
-  cursor.newPage();
+  cursor.sectionBreak();
   cursor.heading("North Node", 16, { kicker: "SECTION 12" });
   drawPointDataLine(cursor, payload, "NorthNode", "North Node");
   cursor.sectionText(sections.northNodeSection);
@@ -534,7 +542,7 @@ export async function buildReadingPdf(payload, interpretation) {
   drawPointDataLine(cursor, payload, "MC", "Midheaven");
   cursor.sectionText(sections.midheavenSection);
 
-  cursor.newPage();
+  cursor.sectionBreak();
   cursor.heading("Uranus", 16, { kicker: "SECTION 15" });
   drawPointDataLine(cursor, payload, "Uranus", "Uranus");
   cursor.sectionText(sections.uranusSection);
@@ -545,12 +553,12 @@ export async function buildReadingPdf(payload, interpretation) {
   drawPointDataLine(cursor, payload, "Pluto", "Pluto");
   cursor.sectionText(sections.plutoSection);
 
-  cursor.newPage();
+  cursor.sectionBreak();
   cursor.heading("Chiron", 16, { kicker: "SECTION 18" });
   drawPointDataLine(cursor, payload, "Chiron", "Chiron");
   cursor.sectionText(sections.chironSection);
 
-  cursor.newPage();
+  cursor.sectionBreak();
   cursor.heading("Lilith and Eve Axis", 16, { kicker: "SECTION 19" });
   cursor.sectionText(sections.lilithEveAxis);
 
@@ -558,16 +566,16 @@ export async function buildReadingPdf(payload, interpretation) {
   cursor.sectionText(sections.allHousesNarrative);
   drawAllHousesTable(cursor, facts);
 
-  cursor.newPage();
+  cursor.sectionBreak();
   cursor.heading("Major Aspect Patterns", 16, { kicker: "SECTION 21" });
   cursor.sectionText(sections.aspectPatterns);
 
-  cursor.newPage();
+  cursor.sectionBreak();
   cursor.heading("Tropical vs. True Sky", 16, { kicker: "SECTION 22" });
   cursor.sectionText(sections.tropicalDifferential);
   drawTropicalComparisonTable(cursor, payload);
 
-  cursor.newPage();
+  cursor.sectionBreak();
   cursor.heading("Integrated Synthesis", 16, { kicker: "SECTION 23" });
   cursor.sectionText(sections.integratedSynthesis);
 
