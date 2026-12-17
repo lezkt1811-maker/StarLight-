@@ -21,11 +21,11 @@ FROM_EMAIL = "Star Chart 13 <readings@starchart13.com>"
 CONTACT_EMAIL = "katythomas96@yahoo.com"
 CLAUDE_MODEL = "claude-sonnet-5-5"
 
-# Stripe Payment Link ids (not secret) that sell readings: the $25 full reading and the
-# retired $7 placement reading. Other links on the same Stripe account (e.g. the Back2Me
-# quest) also post to /webhook; a paid checkout from those is ignored quietly instead of
-# alerting the owner about a "missing" chart.
-READING_PAYMENT_LINKS = "plink_1UHYOZQ1tFBd6R1zguEHqCOy,plink_1UKiQ5Q1tFBd6R1z0Pe5VCzL"
+# Stripe Payment Link id (not secret) that sells readings: the $25 full reading. Other
+# links on the same Stripe account (e.g. the Back2Me quest) also post to /webhook; a paid
+# checkout from those is ignored quietly instead of alerting the owner about a
+# "missing" chart. (The old $7 placement-reading link was deactivated in Stripe.)
+READING_PAYMENT_LINKS = "plink_1UHYOZQ1tFBd6R1zguEHqCOy"
 
 # Your own cell phone, in E.164 format (e.g. +18165551234) -- this is where the text
 # alert goes when an order needs manual attention. REPLACE this before it'll work.
