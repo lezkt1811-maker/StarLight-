@@ -263,22 +263,23 @@ class Cursor {
     if (this.y - height < MARGIN) this.newPage();
   }
   heading(text, size = 14, opts = {}) {
-    this.ensureSpace(size + 24);
+    this.ensureSpace(size * 2 + 60);
     if (opts.kicker) {
-      this.page.drawText(opts.kicker, { x: MARGIN, y: this.y, size: 9, font: this.boldFont, color: MUTED });
-      this.y -= 12;
+      this.page.drawText(opts.kicker, { x: MARGIN, y: this.y, size: 10, font: this.boldFont, color: MUTED });
+      // leave room for the heading's capital letters under the small label
+      this.y -= Math.round(size * 0.8) + 6;
     }
     this.page.drawText(text, { x: MARGIN, y: this.y, size, font: this.boldFont, color: ACCENT });
-    this.y -= size + 6;
+    this.y -= 12;
     this.page.drawLine({ start: { x: MARGIN, y: this.y }, end: { x: MARGIN + 46, y: this.y }, thickness: 2, color: MAGENTA });
-    this.y -= 15;
+    this.y -= 22;
   }
   /* Wraps word-by-word (not a single string draw) so a line can mix the
      regular and bold fonts -- chart terms detected by tokenizeRich() render
      in gold/bold as scan anchors, instead of every paragraph being one
      uniform wall of same-weight text. Default size/lineHeight bumped (10.5/16
      -> 11.5/17) for comfortable mobile reading without constant zooming. */
-  paragraph(text, size = 12.5, lineHeight = 19.5) {
+  paragraph(text, size = 14, lineHeight = 21.5) {
     const maxWidth = PAGE_SIZE[0] - MARGIN * 2;
     const spaceWidth = this.font.widthOfTextAtSize(" ", size);
     const tokens = tokenizeRich(text);
@@ -304,7 +305,7 @@ class Cursor {
      (the prompt asks for that). paragraph() alone would collapse those -- it only
      wraps on word boundaries -- so this splits on blank lines first and renders each
      paragraph separately, with its own trailing gap, instead of one dense block. */
-  sectionText(text, size = 12.5, lineHeight = 19.5) {
+  sectionText(text, size = 14, lineHeight = 21.5) {
     const paragraphs = String(text || "")
       .split(/\n\s*\n/)
       .map((p) => p.trim())
@@ -320,7 +321,7 @@ class Cursor {
      quick-reference island above the prose rather than part of it -- the
      per-planet sign/degree/house/aspect line, the stellium callout, and
      house-occupant lines all use this instead of a plain paragraph. */
-  boldDataLine(text, size = 11.5, lineHeight = 16) {
+  boldDataLine(text, size = 13, lineHeight = 18) {
     const indent = 14;
     const maxWidth = PAGE_SIZE[0] - MARGIN * 2 - indent;
     const words = String(text || "").split(/\s+/).filter(Boolean);
@@ -368,7 +369,7 @@ class Cursor {
     this.y -= lineHeight;
   }
   row(cells, widths, opts = {}) {
-    const size = opts.size || 11;
+    const size = opts.size || 13;
     const rowHeight = size + 10;
     this.ensureSpace(rowHeight);
     // Light zebra banding on alternating data rows (never the header) --
@@ -395,7 +396,7 @@ class Cursor {
      per-planet and per-sign color coding the live site uses (a plain string
      cell still works and falls back to opts.bold/MUTED, same as row()). */
   coloredRow(cells, widths, opts = {}) {
-    const size = opts.size || 11;
+    const size = opts.size || 13;
     const rowHeight = size + 10;
     this.ensureSpace(rowHeight);
     if (opts.band) {
@@ -419,7 +420,7 @@ class Cursor {
   /* A two-cell table row whose second cell wraps onto extra lines instead of
      running off the page (long house-occupant lists at the larger type size). */
   wrappedRow(label, text, widths, opts = {}) {
-    const size = opts.size || 11;
+    const size = opts.size || 13;
     const lineHeight = size + 5;
     const maxW = widths[1] - 6;
     const words = String(text ?? "").split(/\s+/).filter(Boolean);
@@ -484,17 +485,17 @@ export async function buildReadingPdf(payload, interpretation) {
   drawAspectsTable(cursor, payload);
 
   cursor.sectionBreak();
-  cursor.heading("Your True-Sky Chart at a Glance", 17, { kicker: "SECTION 1" });
+  cursor.heading("Your True-Sky Chart at a Glance", 20, { kicker: "SECTION 1" });
   cursor.sectionText(sections.chartGlance);
   if (facts.hasStelliums) {
     cursor.boldDataLine(`Stelliums detected: ${describeStelliums(facts.stelliums)}`);
   }
 
   cursor.sectionBreak();
-  cursor.heading("Ophiuchus: The Hidden Thirteenth Sign", 17, { kicker: "SECTION 2" });
+  cursor.heading("Ophiuchus: The Hidden Thirteenth Sign", 20, { kicker: "SECTION 2" });
   cursor.sectionText(sections.ophiuchusSection);
 
-  cursor.heading("The 13th House", 17, { kicker: "SECTION 3" });
+  cursor.heading("The 13th House", 20, { kicker: "SECTION 3" });
   cursor.boldDataLine(`Occupants: ${describeOccupants(facts.house13Occupants)}`);
   cursor.sectionText(sections.house13Section);
 
@@ -502,81 +503,81 @@ export async function buildReadingPdf(payload, interpretation) {
   // never two points folded into one paragraph the way "Core Self: Sun &
   // Ascendant" or "Outer Planets: Uranus, Neptune & Pluto" used to.
   cursor.sectionBreak();
-  cursor.heading("Sun", 16, { kicker: "SECTION 4" });
+  cursor.heading("Sun", 19, { kicker: "SECTION 4" });
   drawPointDataLine(cursor, payload, "Sun", "Sun");
   cursor.sectionText(sections.sunSection);
-  cursor.heading("Ascendant", 16, { kicker: "SECTION 5" });
+  cursor.heading("Ascendant", 19, { kicker: "SECTION 5" });
   drawPointDataLine(cursor, payload, "Ascendant", "Ascendant");
   cursor.sectionText(sections.ascendantSection);
-  cursor.heading("Moon", 16, { kicker: "SECTION 6" });
+  cursor.heading("Moon", 19, { kicker: "SECTION 6" });
   drawPointDataLine(cursor, payload, "Moon", "Moon");
   cursor.sectionText(sections.moonSection);
 
   cursor.sectionBreak();
-  cursor.heading("Mercury", 16, { kicker: "SECTION 7" });
+  cursor.heading("Mercury", 19, { kicker: "SECTION 7" });
   drawPointDataLine(cursor, payload, "Mercury", "Mercury");
   cursor.sectionText(sections.mercurySection);
-  cursor.heading("Venus", 16, { kicker: "SECTION 8" });
+  cursor.heading("Venus", 19, { kicker: "SECTION 8" });
   drawPointDataLine(cursor, payload, "Venus", "Venus");
   cursor.sectionText(sections.venusSection);
-  cursor.heading("Mars", 16, { kicker: "SECTION 9" });
+  cursor.heading("Mars", 19, { kicker: "SECTION 9" });
   drawPointDataLine(cursor, payload, "Mars", "Mars");
   cursor.sectionText(sections.marsSection);
 
   cursor.sectionBreak();
-  cursor.heading("Jupiter", 16, { kicker: "SECTION 10" });
+  cursor.heading("Jupiter", 19, { kicker: "SECTION 10" });
   drawPointDataLine(cursor, payload, "Jupiter", "Jupiter");
   cursor.sectionText(sections.jupiterSection);
-  cursor.heading("Saturn", 16, { kicker: "SECTION 11" });
+  cursor.heading("Saturn", 19, { kicker: "SECTION 11" });
   drawPointDataLine(cursor, payload, "Saturn", "Saturn");
   cursor.sectionText(sections.saturnSection);
 
   cursor.sectionBreak();
-  cursor.heading("North Node", 16, { kicker: "SECTION 12" });
+  cursor.heading("North Node", 19, { kicker: "SECTION 12" });
   drawPointDataLine(cursor, payload, "NorthNode", "North Node");
   cursor.sectionText(sections.northNodeSection);
-  cursor.heading("South Node", 16, { kicker: "SECTION 13" });
+  cursor.heading("South Node", 19, { kicker: "SECTION 13" });
   drawPointDataLine(cursor, payload, "SouthNode", "South Node");
   cursor.sectionText(sections.southNodeSection);
-  cursor.heading("Midheaven", 16, { kicker: "SECTION 14" });
+  cursor.heading("Midheaven", 19, { kicker: "SECTION 14" });
   drawPointDataLine(cursor, payload, "MC", "Midheaven");
   cursor.sectionText(sections.midheavenSection);
 
   cursor.sectionBreak();
-  cursor.heading("Uranus", 16, { kicker: "SECTION 15" });
+  cursor.heading("Uranus", 19, { kicker: "SECTION 15" });
   drawPointDataLine(cursor, payload, "Uranus", "Uranus");
   cursor.sectionText(sections.uranusSection);
-  cursor.heading("Neptune", 16, { kicker: "SECTION 16" });
+  cursor.heading("Neptune", 19, { kicker: "SECTION 16" });
   drawPointDataLine(cursor, payload, "Neptune", "Neptune");
   cursor.sectionText(sections.neptuneSection);
-  cursor.heading("Pluto", 16, { kicker: "SECTION 17" });
+  cursor.heading("Pluto", 19, { kicker: "SECTION 17" });
   drawPointDataLine(cursor, payload, "Pluto", "Pluto");
   cursor.sectionText(sections.plutoSection);
 
   cursor.sectionBreak();
-  cursor.heading("Chiron", 16, { kicker: "SECTION 18" });
+  cursor.heading("Chiron", 19, { kicker: "SECTION 18" });
   drawPointDataLine(cursor, payload, "Chiron", "Chiron");
   cursor.sectionText(sections.chironSection);
 
   cursor.sectionBreak();
-  cursor.heading("Lilith and Eve Axis", 16, { kicker: "SECTION 19" });
+  cursor.heading("Lilith and Eve Axis", 19, { kicker: "SECTION 19" });
   cursor.sectionText(sections.lilithEveAxis);
 
-  cursor.heading("All 13 Houses", 16, { kicker: "SECTION 20" });
+  cursor.heading("All 13 Houses", 19, { kicker: "SECTION 20" });
   cursor.sectionText(sections.allHousesNarrative);
   drawAllHousesTable(cursor, facts);
 
   cursor.sectionBreak();
-  cursor.heading("Major Aspect Patterns", 16, { kicker: "SECTION 21" });
+  cursor.heading("Major Aspect Patterns", 19, { kicker: "SECTION 21" });
   cursor.sectionText(sections.aspectPatterns);
 
   cursor.sectionBreak();
-  cursor.heading("Tropical vs. True Sky", 16, { kicker: "SECTION 22" });
+  cursor.heading("Tropical vs. True Sky", 19, { kicker: "SECTION 22" });
   cursor.sectionText(sections.tropicalDifferential);
   drawTropicalComparisonTable(cursor, payload);
 
   cursor.sectionBreak();
-  cursor.heading("Integrated Synthesis", 16, { kicker: "SECTION 23" });
+  cursor.heading("Integrated Synthesis", 19, { kicker: "SECTION 23" });
   cursor.sectionText(sections.integratedSynthesis);
 
   drawDisclaimer(cursor);
@@ -601,7 +602,7 @@ export async function buildMiniReadingPdf(payload, interpretation) {
   drawMiniCover(cursor, payload, logoImage);
 
   cursor.newPage();
-  cursor.heading("Black Moon Lilith", 17, { kicker: "SECTION 1" });
+  cursor.heading("Black Moon Lilith", 20, { kicker: "SECTION 1" });
   cursor.boldDataLine(
     facts.lilithPoint
       ? `Placement: ${facts.lilithPoint.trueSky.constellation} ${Math.floor(facts.lilithPoint.trueSky.degree)}°, House ${facts.lilithPoint.house}`
@@ -609,7 +610,7 @@ export async function buildMiniReadingPdf(payload, interpretation) {
   );
   cursor.sectionText(sections.lilithSection);
 
-  cursor.heading("Eve", 17, { kicker: "SECTION 2" });
+  cursor.heading("Eve", 20, { kicker: "SECTION 2" });
   cursor.boldDataLine(
     facts.evePoint
       ? `Placement: ${facts.evePoint.trueSky.constellation} ${Math.floor(facts.evePoint.trueSky.degree)}°, House ${facts.evePoint.house}`
@@ -617,7 +618,7 @@ export async function buildMiniReadingPdf(payload, interpretation) {
   );
   cursor.sectionText(sections.eveSection);
 
-  cursor.heading("The Lilith–Eve Axis", 17, { kicker: "SECTION 3" });
+  cursor.heading("The Lilith–Eve Axis", 20, { kicker: "SECTION 3" });
   cursor.sectionText(sections.axisSynthesis);
 
   drawDisclaimer(cursor);
@@ -797,10 +798,10 @@ function buildPointColorByName(payload) {
    to be. */
 function drawPlacementsTable(cursor, payload) {
   // Keep the whole table on one page instead of leaving two rows under the wheel.
-  cursor.ensureSpace(14 + 30 + ((payload.points || []).length + 1) * 21);
-  cursor.heading("Placements Reference", 14);
-  const widths = [126, 50, 140, 140, 48];
-  cursor.row(["Point", "House", "True Sky", "Tropical", "Rx"], widths, { bold: true, size: 11.5 });
+  cursor.ensureSpace(17 + 30 + ((payload.points || []).length + 1) * 23);
+  cursor.heading("Placements Reference", 17);
+  const widths = [134, 50, 140, 140, 40];
+  cursor.row(["Point", "House", "True Sky", "Tropical", "Rx"], widths, { bold: true, size: 13.5 });
   (payload.points || []).forEach((p, i) => {
     cursor.coloredRow(
       [
@@ -820,8 +821,8 @@ function drawAllHousesTable(cursor, facts) {
   cursor.spacer(6);
   const widths = [60, PAGE_SIZE[0] - MARGIN * 2 - 60];
   // Keep the 13-row table together when it can fit on a page.
-  cursor.ensureSpace(14 * 22 + 40);
-  cursor.row(["House", "Occupants"], widths, { bold: true, size: 11.5 });
+  cursor.ensureSpace(14 * 24 + 40);
+  cursor.row(["House", "Occupants"], widths, { bold: true, size: 13.5 });
   for (let h = 1; h <= 13; h++) {
     cursor.wrappedRow(h, describeOccupants(facts.houseOccupants[h]), widths, { band: h % 2 === 0 });
   }
@@ -833,15 +834,15 @@ function drawAllHousesTable(cursor, facts) {
    trine, etc.) -- not a plain monochrome table. */
 function drawAspectsTable(cursor, payload) {
   cursor.spacer(10);
-  cursor.heading("Major Aspects", 14);
+  cursor.heading("Major Aspects", 17);
   const colorByName = buildPointColorByName(payload);
   // Two columns of two-line entries ("Point 1 + Point 2" / "Aspect, orb"), so the
   // type can be large and readable on a phone without the list running for pages.
   const aspects = payload.aspects || [];
   const gap = 16;
   const colWidth = (PAGE_SIZE[0] - MARGIN * 2 - gap) / 2;
-  const size = 11;
-  const entryHeight = 38;
+  const size = 13;
+  const entryHeight = 44;
   const f = cursor.boldFont;
   const fitText = (t, maxW) => {
     let out = String(t ?? "");
@@ -869,8 +870,8 @@ function drawAspectsTable(cursor, payload) {
       // line 2: the aspect in its aspect color, then the orb
       const asp = String(a.aspect ?? "");
       const wA = f.widthOfTextAtSize(asp, size);
-      cursor.page.drawText(asp, { x, y: top - 15, size, font: f, color: colorForAspect(a.aspect) });
-      cursor.page.drawText(`  orb ${a.orb}\u00b0`, { x: x + wA, y: top - 15, size, font: cursor.font, color: MUTED });
+      cursor.page.drawText(asp, { x, y: top - 18, size, font: f, color: colorForAspect(a.aspect) });
+      cursor.page.drawText(`  orb ${a.orb}\u00b0`, { x: x + wA, y: top - 18, size, font: cursor.font, color: MUTED });
     });
     cursor.y -= entryHeight;
   }
@@ -879,7 +880,7 @@ function drawAspectsTable(cursor, payload) {
 function drawTropicalComparisonTable(cursor, payload) {
   cursor.spacer(6);
   const widths = [130, 150, 150, 70];
-  cursor.row(["Point", "Tropical", "True Sky", "Changed"], widths, { bold: true, size: 11.5 });
+  cursor.row(["Point", "Tropical", "True Sky", "Changed"], widths, { bold: true, size: 13.5 });
   (payload.tropicalComparison || []).forEach((c, i) => {
     cursor.row(
       [c.point, `${c.tropicalSign} ${Math.floor(c.tropicalDegree)}°`, `${c.trueSkyConstellation} ${Math.floor(c.trueSkyDegree)}°`, c.changedSign ? "Yes" : ""],
@@ -891,7 +892,7 @@ function drawTropicalComparisonTable(cursor, payload) {
 
 function drawDisclaimer(cursor) {
   cursor.spacer(20);
-  cursor.heading("Framework & Disclaimer", 14);
+  cursor.heading("Framework & Disclaimer", 17);
   cursor.paragraph(
     "Star Chart 13 calculates placements against the real astronomical positions of the 13 constellations " +
       "the ecliptic actually passes through (including Ophiuchus), verified against astronomy references " +
