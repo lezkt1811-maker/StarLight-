@@ -259,40 +259,15 @@ class Cursor {
     this.page.drawRectangle({ x: 0, y, width: half, height: bandHeight, color: ACCENT });
     this.page.drawRectangle({ x: half, y, width: half, height: bandHeight, color: MAGENTA });
   }
-  /* Two-column mode for the long reading text: x/width follow the current
-     column, and running out of room moves to the right-hand column before
-     starting a new page. Tables stay full width (endColumns() first). */
   get x() {
-    return this.cols ? MARGIN + this.cols.idx * (this.cols.width + this.cols.gap) : MARGIN;
+    return MARGIN;
   }
   get width() {
-    return this.cols ? this.cols.width : PAGE_SIZE[0] - MARGIN * 2;
-  }
-  startColumns() {
-    const gap = 22;
-    this.cols = { gap, width: (PAGE_SIZE[0] - MARGIN * 2 - gap) / 2, idx: 0, top: this.y };
-  }
-  endColumns(freshPage = false) {
-    if (!this.cols) return;
-    const usedRight = this.cols.idx === 1;
-    const usedAny = usedRight || this.cols.top - this.y > 40;
-    this.cols = null;
-    // the left column is full once the right one has started, so carry on on a fresh page
-    if (usedRight || (freshPage && usedAny)) this.newPage();
+    return PAGE_SIZE[0] - MARGIN * 2;
   }
   ensureSpace(height) {
     if (this.y - height >= MARGIN) return;
-    // only use the right-hand column if it has room for this block too
-    if (this.cols && this.cols.idx === 0 && this.cols.top - height >= MARGIN) {
-      this.cols.idx = 1;
-      this.y = this.cols.top;
-      return;
-    }
     this.newPage();
-    if (this.cols) {
-      this.cols.idx = 0;
-      this.cols.top = this.y;
-    }
   }
   heading(text, size = 14, opts = {}) {
     this.ensureSpace(size * 2 + 60);
@@ -352,6 +327,10 @@ class Cursor {
      wraps on word boundaries -- so this splits on blank lines first and renders each
      paragraph separately, with its own trailing gap, instead of one dense block. */
   sectionText(text, size = 14, lineHeight = 21.5) {
+    if (this.columnText) {
+      this.sectionColumns(text, size, lineHeight);
+      return;
+    }
     const paragraphs = String(text || "")
       .split(/\n\s*\n/)
       .map((p) => p.trim())
@@ -496,11 +475,154 @@ class Cursor {
      and a good few lines of text; otherwise move to a new page. Replaces the old
      fixed page breaks that left many pages half empty. */
   sectionBreak() {
-    const top = this.cols ? this.cols.top : PAGE_SIZE[1] - MARGIN;
-    if (top - this.y < 40) return; // already at the top of a page or column
+    const top = PAGE_SIZE[1] - MARGIN;
+    if (top - this.y < 40) return; // already at the top of a page
     this.ensureSpace(200);
-    const top2 = this.cols ? this.cols.top : PAGE_SIZE[1] - MARGIN;
-    if (top2 - this.y > 40) this.y -= 22;
+    if (top - this.y > 40) this.y -= 22;
+  }
+  /* One section's text in two side-by-side columns, split evenly so the
+     section stays together as a block under its own title. If the section is
+     longer than the room left on the page, both columns are filled and the
+     rest continues the same way on the next page. */
+  columnItems(text, size, lineHeight) {
+    const colW = (PAGE_SIZE[0] - MARGIN * 2 - 22) / 2;
+    const paraGap = 13;
+    const spaceWidth = this.font.widthOfTextAtSize(" ", size);
+    const paragraphs = String(text || "").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+    const items = [];
+    paragraphs.forEach((p, pi) => {
+      if (pi) items.push({ gap: true, h: paraGap });
+      let line = [];
+      let lw = 0;
+      for (const tok of tokenizeRich(p)) {
+        const w = (tok.bold ? this.boldFont : this.font).widthOfTextAtSize(tok.word, size);
+        const add = (line.length ? spaceWidth : 0) + w;
+        if (lw + add > colW && line.length) {
+          items.push({ tokens: line, h: lineHeight });
+          line = [tok];
+          lw = w;
+        } else {
+          line.push(tok);
+          lw += add;
+        }
+      }
+      if (line.length) items.push({ tokens: line, h: lineHeight });
+    });
+    while (items.length && items[items.length - 1].gap) items.pop();
+    return items;
+  }
+  /* Height a section's text will take as two balanced columns (no page break). */
+  measureColumns(text, size = 14, lineHeight = 21.5) {
+    const items = this.columnItems(text, size, lineHeight);
+    const total = items.reduce((a, it) => a + it.h, 0);
+    let h = 0;
+    let k = 0;
+    while (k < items.length && h + items[k].h <= total / 2) h += items[k++].h;
+    if (k < items.length && Math.abs(h + items[k].h - total / 2) < Math.abs(h - total / 2)) h += items[k].h;
+    return Math.max(h, total - h) + 13;
+  }
+  measureHeading(text, size, kicker = true) {
+    let lines = 1;
+    let cur = "";
+    String(text).split(" ").forEach((w) => {
+      const t = cur ? cur + " " + w : w;
+      if (cur && this.boldFont.widthOfTextAtSize(t, size) > PAGE_SIZE[0] - MARGIN * 2) {
+        lines++;
+        cur = w;
+      } else cur = t;
+    });
+    return (kicker ? Math.round(size * 0.8) + 6 : 0) + (lines - 1) * (size + 4) + 34;
+  }
+  measureDataLine(text, size = 13, lineHeight = 18) {
+    const maxWidth = PAGE_SIZE[0] - MARGIN * 2 - 14;
+    let lines = 1;
+    let lw = 0;
+    const sp = this.boldFont.widthOfTextAtSize(" ", size);
+    String(text || "").split(/\s+/).filter(Boolean).forEach((word) => {
+      const w = this.boldFont.widthOfTextAtSize(word, size);
+      if (lw && lw + sp + w > maxWidth) {
+        lines++;
+        lw = w;
+      } else lw += (lw ? sp : 0) + w;
+    });
+    return lines * lineHeight + 8;
+  }
+  /* Start a new page first if a whole section (title, fact line, text, table)
+     would not fit in the space left -- so each section stays together. A
+     section taller than a full page just starts where it is. */
+  keepTogether(height) {
+    const full = PAGE_SIZE[1] - MARGIN * 2;
+    if (height + 10 <= full && this.y - height - 10 < MARGIN) this.newPage();
+  }
+  sectionColumns(text, size, lineHeight) {
+    const gap = 22;
+    const colW = (PAGE_SIZE[0] - MARGIN * 2 - gap) / 2;
+    const paraGap = 13;
+    const spaceWidth = this.font.widthOfTextAtSize(" ", size);
+    const items = this.columnItems(text, size, lineHeight);
+    const height = (list) => list.reduce((a, it) => a + it.h, 0);
+    const trimGaps = (list) => {
+      while (list.length && list[0].gap) list.shift();
+      while (list.length && list[list.length - 1].gap) list.pop();
+      return list;
+    };
+    const take = (list, room) => {
+      const out = [];
+      let h = 0;
+      while (list.length && h + list[0].h <= room) {
+        h += list[0].h;
+        out.push(list.shift());
+      }
+      return trimGaps(out);
+    };
+    const drawCol = (list, x) => {
+      let y = this.y;
+      list.forEach((it) => {
+        if (!it.gap) {
+          let cx = x;
+          it.tokens.forEach((tok) => {
+            const f = tok.bold ? this.boldFont : this.font;
+            this.page.drawText(tok.word, { x: cx, y, size, font: f, color: tok.bold ? HIGHLIGHT : INK });
+            cx += f.widthOfTextAtSize(tok.word, size) + spaceWidth;
+          });
+        }
+        y -= it.h;
+      });
+      return height(list);
+    };
+    let rest = trimGaps(items);
+    while (rest.length) {
+      let room = this.y - MARGIN;
+      if (room < lineHeight * 3) {
+        this.newPage();
+        room = this.y - MARGIN;
+      }
+      const total = height(rest);
+      let left;
+      let right;
+      if (total <= room * 2) {
+        // fits: split at the line nearest the middle so both columns end level
+        let h = 0;
+        let k = 0;
+        while (k < rest.length && h + rest[k].h <= total / 2) h += rest[k++].h;
+        if (k < rest.length && Math.abs(h + rest[k].h - total / 2) < Math.abs(h - total / 2)) k++;
+        left = trimGaps(rest.slice(0, k));
+        right = trimGaps(rest.slice(k));
+        if (height(left) > room || height(right) > room) {
+          left = take(rest, room);
+          right = take(rest, room);
+        } else rest = [];
+      } else {
+        left = take(rest, room);
+        right = take(rest, room);
+      }
+      rest = trimGaps(rest);
+      const h1 = drawCol(left, MARGIN);
+      const h2 = drawCol(right, MARGIN + colW + gap);
+      this.y -= Math.max(h1, h2);
+      if (rest.length) this.newPage();
+    }
+    this.y -= paraGap;
   }
   spacer(h = 10) {
     this.y -= h;
@@ -533,7 +655,8 @@ export async function buildReadingPdf(payload, interpretation) {
   drawAspectsTable(cursor, payload);
 
   cursor.sectionBreak();
-  cursor.startColumns();
+  cursor.columnText = true; // reading paragraphs in two balanced columns per section
+  cursor.keepTogether(cursor.measureHeading("Your True-Sky Chart at a Glance", 20) + cursor.measureColumns(sections.chartGlance) + (facts.hasStelliums ? cursor.measureDataLine(`Stelliums detected: ${describeStelliums(facts.stelliums)}`) : 0));
   cursor.heading("Your True-Sky Chart at a Glance", 20, { kicker: "SECTION 1" });
   cursor.sectionText(sections.chartGlance);
   if (facts.hasStelliums) {
@@ -541,9 +664,11 @@ export async function buildReadingPdf(payload, interpretation) {
   }
 
   cursor.sectionBreak();
+  cursor.keepTogether(cursor.measureHeading("Ophiuchus: The Hidden Thirteenth Sign", 20) + cursor.measureColumns(sections.ophiuchusSection));
   cursor.heading("Ophiuchus: The Hidden Thirteenth Sign", 20, { kicker: "SECTION 2" });
   cursor.sectionText(sections.ophiuchusSection);
 
+  cursor.keepTogether(cursor.measureHeading("The 13th House", 20) + cursor.measureDataLine(`Occupants: ${describeOccupants(facts.house13Occupants)}`) + cursor.measureColumns(sections.house13Section));
   cursor.heading("The 13th House", 20, { kicker: "SECTION 3" });
   cursor.boldDataLine(`Occupants: ${describeOccupants(facts.house13Occupants)}`);
   cursor.sectionText(sections.house13Section);
@@ -552,87 +677,102 @@ export async function buildReadingPdf(payload, interpretation) {
   // never two points folded into one paragraph the way "Core Self: Sun &
   // Ascendant" or "Outer Planets: Uranus, Neptune & Pluto" used to.
   cursor.sectionBreak();
+  cursor.keepTogether(cursor.measureHeading("Sun", 19) + cursor.measureDataLine(pointDataLineText(payload, "Sun", "Sun")) + cursor.measureColumns(sections.sunSection));
   cursor.heading("Sun", 19, { kicker: "SECTION 4" });
   drawPointDataLine(cursor, payload, "Sun", "Sun");
   cursor.sectionText(sections.sunSection);
+  cursor.keepTogether(cursor.measureHeading("Ascendant", 19) + cursor.measureDataLine(pointDataLineText(payload, "Ascendant", "Ascendant")) + cursor.measureColumns(sections.ascendantSection));
   cursor.heading("Ascendant", 19, { kicker: "SECTION 5" });
   drawPointDataLine(cursor, payload, "Ascendant", "Ascendant");
   cursor.sectionText(sections.ascendantSection);
+  cursor.keepTogether(cursor.measureHeading("Moon", 19) + cursor.measureDataLine(pointDataLineText(payload, "Moon", "Moon")) + cursor.measureColumns(sections.moonSection));
   cursor.heading("Moon", 19, { kicker: "SECTION 6" });
   drawPointDataLine(cursor, payload, "Moon", "Moon");
   cursor.sectionText(sections.moonSection);
 
   cursor.sectionBreak();
+  cursor.keepTogether(cursor.measureHeading("Mercury", 19) + cursor.measureDataLine(pointDataLineText(payload, "Mercury", "Mercury")) + cursor.measureColumns(sections.mercurySection));
   cursor.heading("Mercury", 19, { kicker: "SECTION 7" });
   drawPointDataLine(cursor, payload, "Mercury", "Mercury");
   cursor.sectionText(sections.mercurySection);
+  cursor.keepTogether(cursor.measureHeading("Venus", 19) + cursor.measureDataLine(pointDataLineText(payload, "Venus", "Venus")) + cursor.measureColumns(sections.venusSection));
   cursor.heading("Venus", 19, { kicker: "SECTION 8" });
   drawPointDataLine(cursor, payload, "Venus", "Venus");
   cursor.sectionText(sections.venusSection);
+  cursor.keepTogether(cursor.measureHeading("Mars", 19) + cursor.measureDataLine(pointDataLineText(payload, "Mars", "Mars")) + cursor.measureColumns(sections.marsSection));
   cursor.heading("Mars", 19, { kicker: "SECTION 9" });
   drawPointDataLine(cursor, payload, "Mars", "Mars");
   cursor.sectionText(sections.marsSection);
 
   cursor.sectionBreak();
+  cursor.keepTogether(cursor.measureHeading("Jupiter", 19) + cursor.measureDataLine(pointDataLineText(payload, "Jupiter", "Jupiter")) + cursor.measureColumns(sections.jupiterSection));
   cursor.heading("Jupiter", 19, { kicker: "SECTION 10" });
   drawPointDataLine(cursor, payload, "Jupiter", "Jupiter");
   cursor.sectionText(sections.jupiterSection);
+  cursor.keepTogether(cursor.measureHeading("Saturn", 19) + cursor.measureDataLine(pointDataLineText(payload, "Saturn", "Saturn")) + cursor.measureColumns(sections.saturnSection));
   cursor.heading("Saturn", 19, { kicker: "SECTION 11" });
   drawPointDataLine(cursor, payload, "Saturn", "Saturn");
   cursor.sectionText(sections.saturnSection);
 
   cursor.sectionBreak();
+  cursor.keepTogether(cursor.measureHeading("North Node", 19) + cursor.measureDataLine(pointDataLineText(payload, "NorthNode", "North Node")) + cursor.measureColumns(sections.northNodeSection));
   cursor.heading("North Node", 19, { kicker: "SECTION 12" });
   drawPointDataLine(cursor, payload, "NorthNode", "North Node");
   cursor.sectionText(sections.northNodeSection);
+  cursor.keepTogether(cursor.measureHeading("South Node", 19) + cursor.measureDataLine(pointDataLineText(payload, "SouthNode", "South Node")) + cursor.measureColumns(sections.southNodeSection));
   cursor.heading("South Node", 19, { kicker: "SECTION 13" });
   drawPointDataLine(cursor, payload, "SouthNode", "South Node");
   cursor.sectionText(sections.southNodeSection);
+  cursor.keepTogether(cursor.measureHeading("Midheaven", 19) + cursor.measureDataLine(pointDataLineText(payload, "MC", "Midheaven")) + cursor.measureColumns(sections.midheavenSection));
   cursor.heading("Midheaven", 19, { kicker: "SECTION 14" });
   drawPointDataLine(cursor, payload, "MC", "Midheaven");
   cursor.sectionText(sections.midheavenSection);
 
   cursor.sectionBreak();
+  cursor.keepTogether(cursor.measureHeading("Uranus", 19) + cursor.measureDataLine(pointDataLineText(payload, "Uranus", "Uranus")) + cursor.measureColumns(sections.uranusSection));
   cursor.heading("Uranus", 19, { kicker: "SECTION 15" });
   drawPointDataLine(cursor, payload, "Uranus", "Uranus");
   cursor.sectionText(sections.uranusSection);
+  cursor.keepTogether(cursor.measureHeading("Neptune", 19) + cursor.measureDataLine(pointDataLineText(payload, "Neptune", "Neptune")) + cursor.measureColumns(sections.neptuneSection));
   cursor.heading("Neptune", 19, { kicker: "SECTION 16" });
   drawPointDataLine(cursor, payload, "Neptune", "Neptune");
   cursor.sectionText(sections.neptuneSection);
+  cursor.keepTogether(cursor.measureHeading("Pluto", 19) + cursor.measureDataLine(pointDataLineText(payload, "Pluto", "Pluto")) + cursor.measureColumns(sections.plutoSection));
   cursor.heading("Pluto", 19, { kicker: "SECTION 17" });
   drawPointDataLine(cursor, payload, "Pluto", "Pluto");
   cursor.sectionText(sections.plutoSection);
 
   cursor.sectionBreak();
+  cursor.keepTogether(cursor.measureHeading("Chiron", 19) + cursor.measureDataLine(pointDataLineText(payload, "Chiron", "Chiron")) + cursor.measureColumns(sections.chironSection));
   cursor.heading("Chiron", 19, { kicker: "SECTION 18" });
   drawPointDataLine(cursor, payload, "Chiron", "Chiron");
   cursor.sectionText(sections.chironSection);
 
   cursor.sectionBreak();
+  cursor.keepTogether(cursor.measureHeading("Lilith and Eve Axis", 19) + cursor.measureColumns(sections.lilithEveAxis));
   cursor.heading("Lilith and Eve Axis", 19, { kicker: "SECTION 19" });
   cursor.sectionText(sections.lilithEveAxis);
 
-  // Table sections start a fresh page: title and table full width, then the text in columns.
-  cursor.endColumns(true);
+  cursor.keepTogether(cursor.measureHeading("All 13 Houses", 19) + 14 * 24 + 60 + cursor.measureColumns(sections.allHousesNarrative));
   cursor.heading("All 13 Houses", 19, { kicker: "SECTION 20" });
   drawAllHousesTable(cursor, facts);
   cursor.spacer(16);
-  cursor.startColumns();
   cursor.sectionText(sections.allHousesNarrative);
 
   cursor.sectionBreak();
+  cursor.keepTogether(cursor.measureHeading("Major Aspect Patterns", 19) + cursor.measureColumns(sections.aspectPatterns));
   cursor.heading("Major Aspect Patterns", 19, { kicker: "SECTION 21" });
   cursor.sectionText(sections.aspectPatterns);
 
   cursor.sectionBreak();
-  cursor.endColumns(true);
+  cursor.keepTogether(cursor.measureHeading("Tropical vs. True Sky", 19) + ((payload.tropicalComparison || []).length + 1) * 23 + 20);
   cursor.heading("Tropical vs. True Sky", 19, { kicker: "SECTION 22" });
   drawTropicalComparisonTable(cursor, payload);
   cursor.spacer(16);
-  cursor.startColumns();
   cursor.sectionText(sections.tropicalDifferential);
 
   cursor.sectionBreak();
+  cursor.keepTogether(cursor.measureHeading("Integrated Synthesis", 19) + cursor.measureColumns(sections.integratedSynthesis));
   cursor.heading("Integrated Synthesis", 19, { kicker: "SECTION 23" });
   cursor.sectionText(sections.integratedSynthesis);
 
@@ -820,8 +960,13 @@ async function drawWheelImage(doc, cursor, payload) {
    key is the internal chart-engine name used on payload.points (e.g.
    "NorthNode") since the two don't always match. */
 function drawPointDataLine(cursor, payload, key, displayName) {
+  const line = pointDataLineText(payload, key, displayName);
+  if (line) cursor.boldDataLine(line);
+}
+
+function pointDataLineText(payload, key, displayName) {
   const p = (payload.points || []).find((point) => point.key === key);
-  if (!p) return;
+  if (!p) return "";
   const aspectBits = (payload.aspects || [])
     .filter((a) => a.point1 === displayName || a.point2 === displayName)
     .map((a) => {
@@ -830,8 +975,7 @@ function drawPointDataLine(cursor, payload, key, displayName) {
     });
   const retro = p.retrograde ? ", Retrograde" : "";
   const aspectsText = aspectBits.length ? ` (${aspectBits.join("; ")})` : "";
-  const line = `${displayName} in ${p.trueSky.constellation} at ${Math.floor(p.trueSky.degree)}° in House ${p.house}${retro}${aspectsText}`;
-  cursor.boldDataLine(line);
+  return `${displayName} in ${p.trueSky.constellation} at ${Math.floor(p.trueSky.degree)}° in House ${p.house}${retro}${aspectsText}`;
 }
 
 /* Builds a point-name -> color lookup from payload.points for the aspects
@@ -919,6 +1063,7 @@ function drawAspectsTable(cursor, payload) {
 function drawTropicalComparisonTable(cursor, payload) {
   cursor.spacer(6);
   const widths = [130, 150, 150, 70];
+  cursor.ensureSpace(((payload.tropicalComparison || []).length + 1) * 23);
   cursor.row(["Point", "Tropical", "True Sky", "Changed"], widths, { bold: true, size: 13.5 });
   (payload.tropicalComparison || []).forEach((c, i) => {
     cursor.row(
