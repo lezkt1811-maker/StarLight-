@@ -833,48 +833,31 @@ function drawAllHousesTable(cursor, facts) {
    name in that aspect's color (pink for conjunction/opposition, cyan for
    trine, etc.) -- not a plain monochrome table. */
 function drawAspectsTable(cursor, payload) {
+  // Same full-width, color-coded table style as the Placements Reference above.
   cursor.spacer(10);
+  cursor.ensureSpace(17 + 30 + 4 * 23);
   cursor.heading("Major Aspects", 17);
   const colorByName = buildPointColorByName(payload);
-  // Two columns of two-line entries ("Point 1 + Point 2" / "Aspect, orb"), so the
-  // type can be large and readable on a phone without the list running for pages.
-  const aspects = payload.aspects || [];
-  const gap = 16;
-  const colWidth = (PAGE_SIZE[0] - MARGIN * 2 - gap) / 2;
-  const size = 13;
-  const entryHeight = 44;
-  const f = cursor.boldFont;
-  const fitText = (t, maxW) => {
-    let out = String(t ?? "");
-    while (out.length > 3 && f.widthOfTextAtSize(out, size) > maxW) out = out.slice(0, -2);
-    return out === String(t ?? "") ? out : out.trimEnd() + "...";
-  };
-  for (let i = 0; i < aspects.length; i += 2) {
-    cursor.ensureSpace(entryHeight);
-    [aspects[i], aspects[i + 1]].forEach((a, col) => {
-      if (!a) return;
-      const x = MARGIN + col * (colWidth + gap);
-      const top = cursor.y;
-      if ((i / 2) % 2 === 1) {
-        cursor.page.drawRectangle({ x: x - 4, y: top - entryHeight + size + 6, width: colWidth + 8, height: entryHeight, color: BOX_BG });
-      }
-      // line 1: the two points, each in its planet color
-      const p1 = String(a.point1 ?? "");
-      const p2 = String(a.point2 ?? "");
-      const sep = "  +  ";
-      const w1 = f.widthOfTextAtSize(p1, size);
-      const wSep = cursor.font.widthOfTextAtSize(sep, size);
-      cursor.page.drawText(p1, { x, y: top, size, font: f, color: colorByName[a.point1] || INK });
-      cursor.page.drawText(sep, { x: x + w1, y: top, size, font: cursor.font, color: MUTED });
-      cursor.page.drawText(fitText(p2, colWidth - w1 - wSep), { x: x + w1 + wSep, y: top, size, font: f, color: colorByName[a.point2] || INK });
-      // line 2: the aspect in its aspect color, then the orb
-      const asp = String(a.aspect ?? "");
-      const wA = f.widthOfTextAtSize(asp, size);
-      cursor.page.drawText(asp, { x, y: top - 18, size, font: f, color: colorForAspect(a.aspect) });
-      cursor.page.drawText(`  orb ${a.orb}\u00b0`, { x: x + wA, y: top - 18, size, font: cursor.font, color: MUTED });
-    });
-    cursor.y -= entryHeight;
-  }
+  const widths = [170, 130, 160, 44];
+  const header = () => cursor.row(["Point 1", "Aspect", "Point 2", "Orb"], widths, { bold: true, size: 13.5 });
+  header();
+  (payload.aspects || []).forEach((a, i) => {
+    // when the list continues onto a new page, repeat the column labels there
+    if (cursor.y - 23 < MARGIN) {
+      cursor.newPage();
+      header();
+    }
+    cursor.coloredRow(
+      [
+        { text: a.point1, color: colorByName[a.point1] || INK, bold: true },
+        { text: a.aspect, color: colorForAspect(a.aspect), bold: true },
+        { text: a.point2, color: colorByName[a.point2] || INK, bold: true },
+        { text: `${a.orb}\u00b0` },
+      ],
+      widths,
+      { band: i % 2 === 1 }
+    );
+  });
 }
 
 function drawTropicalComparisonTable(cursor, payload) {
