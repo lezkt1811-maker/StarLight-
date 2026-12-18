@@ -8,6 +8,7 @@ const MARGIN = 54; // 3/4-inch margins: comfortable for print, more room for lar
 // cosmic dark theme (body background #070B14, violet/magenta gradient accents)
 // instead of reading like a plain printout.
 const PAGE_BG = rgb(0.08, 0.035, 0.145); // deeper, darker purple (~#15092A)
+const CARD_BG = rgb(0.105, 0.048, 0.18); // section card panel, between the page and BOX_BG
 const BOX_BG = rgb(0.125, 0.058, 0.205); // lighter purple panel fill for the cover info box, still deeper than before
 const ACCENT = rgb(0.69, 0.149, 1.0); // bright violet (site brand #B026FF) — heading/title text
 const MAGENTA = rgb(1.0, 0.18, 0.82); // vivid pink (site brand #FF2ED1) — rules, underlines, top band
@@ -206,6 +207,10 @@ class Cursor {
     this.newPage();
   }
   newPage() {
+    if (this.cardEdgeTop) {
+      this.page.drawRectangle({ x: MARGIN, y: MARGIN, width: 3, height: this.cardEdgeTop - MARGIN, color: MAGENTA });
+      this.cardEdgeTop = PAGE_SIZE[1] - MARGIN + 4;
+    }
     this.page = this.doc.addPage(PAGE_SIZE);
     this.y = PAGE_SIZE[1] - MARGIN;
     this.drawPageBackground();
@@ -260,10 +265,54 @@ class Cursor {
     this.page.drawRectangle({ x: half, y, width: half, height: bandHeight, color: MAGENTA });
   }
   get x() {
-    return MARGIN;
+    return MARGIN + (this.inset || 0);
   }
   get width() {
-    return PAGE_SIZE[0] - MARGIN * 2;
+    return PAGE_SIZE[0] - MARGIN * 2 - (this.inset || 0) * 2;
+  }
+  /* One reading section as a self-contained card: a lighter panel with a
+     magenta edge, its title, fact line, text (and table, if any) inside, in
+     a single full-width column. The card is measured first with a dry run;
+     if it fits on a page but not in the space left, it starts on a new page,
+     so a section is never split. A section taller than a whole page carries
+     on onto the next page with the card edge continuing. */
+  card(draw) {
+    const pad = 16;
+    const between = 18;
+    const full = PAGE_SIZE[1] - MARGIN * 2;
+    // dry run: measure the card without drawing anything
+    const saved = { page: this.page, y: this.y };
+    const noop = () => {};
+    this.page = { drawText: noop, drawRectangle: noop, drawLine: noop, drawSvgPath: noop, drawImage: noop };
+    this.y = 1e6;
+    this.inset = pad;
+    draw();
+    const contentH = 1e6 - this.y;
+    this.page = saved.page;
+    this.y = saved.y;
+    // the last paragraph already leaves a 13pt gap, so the bottom padding is smaller
+    const h = contentH + pad * 2 - 12;
+    const atTop = PAGE_SIZE[1] - MARGIN - this.y < 1;
+    // a card that fits on a page never splits; one taller than a page starts on a fresh page
+    if ((h <= full && this.y - h < MARGIN) || (h > full && !atTop)) this.newPage();
+    const top = this.y + 4;
+    if (h <= full) {
+      this.page.drawRectangle({ x: MARGIN, y: top - h, width: PAGE_SIZE[0] - MARGIN * 2, height: h, color: CARD_BG });
+      this.page.drawRectangle({ x: MARGIN, y: top - h, width: 3, height: h, color: MAGENTA });
+      this.y -= pad;
+      draw();
+      this.y = top - h;
+    } else {
+      // too tall for one page: no panel fill, just the card edge on each page it covers
+      this.cardEdgeTop = top;
+      this.y -= pad;
+      draw();
+      this.y += 12;
+      this.page.drawRectangle({ x: MARGIN, y: this.y, width: 3, height: this.cardEdgeTop - this.y, color: MAGENTA });
+      this.cardEdgeTop = null;
+    }
+    this.inset = 0;
+    this.y -= between;
   }
   ensureSpace(height) {
     if (this.y - height >= MARGIN) return;
@@ -401,9 +450,9 @@ class Cursor {
     // gives each row a clear edge to scan against instead of a flat grid.
     if (opts.band) {
       const tableWidth = widths.reduce((a, b) => a + b, 0);
-      this.page.drawRectangle({ x: MARGIN - 4, y: this.y - rowHeight + size + 4, width: tableWidth + 8, height: rowHeight, color: BOX_BG });
+      this.page.drawRectangle({ x: this.x - 4, y: this.y - rowHeight + size + 4, width: tableWidth + 8, height: rowHeight, color: BOX_BG });
     }
-    let x = MARGIN;
+    let x = this.x;
     cells.forEach((c, i) => {
       this.page.drawText(String(c ?? ""), {
         x,
@@ -426,9 +475,9 @@ class Cursor {
     this.ensureSpace(rowHeight);
     if (opts.band) {
       const tableWidth = widths.reduce((a, b) => a + b, 0);
-      this.page.drawRectangle({ x: MARGIN - 4, y: this.y - rowHeight + size + 4, width: tableWidth + 8, height: rowHeight, color: BOX_BG });
+      this.page.drawRectangle({ x: this.x - 4, y: this.y - rowHeight + size + 4, width: tableWidth + 8, height: rowHeight, color: BOX_BG });
     }
-    let x = MARGIN;
+    let x = this.x;
     cells.forEach((c, i) => {
       const cell = c && typeof c === "object" ? c : { text: c };
       this.page.drawText(String(cell.text ?? ""), {
@@ -463,11 +512,11 @@ class Cursor {
     this.ensureSpace(rowHeight);
     if (opts.band) {
       const tableWidth = widths.reduce((a, b) => a + b, 0);
-      this.page.drawRectangle({ x: MARGIN - 4, y: this.y - rowHeight + size + 4, width: tableWidth + 8, height: rowHeight, color: BOX_BG });
+      this.page.drawRectangle({ x: this.x - 4, y: this.y - rowHeight + size + 4, width: tableWidth + 8, height: rowHeight, color: BOX_BG });
     }
-    this.page.drawText(String(label ?? ""), { x: MARGIN, y: this.y, size, font: this.font, color: MUTED });
+    this.page.drawText(String(label ?? ""), { x: this.x, y: this.y, size, font: this.font, color: MUTED });
     lines.forEach((l, i) => {
-      this.page.drawText(l, { x: MARGIN + widths[0], y: this.y - i * lineHeight, size, font: this.font, color: MUTED });
+      this.page.drawText(l, { x: this.x + widths[0], y: this.y - i * lineHeight, size, font: this.font, color: MUTED });
     });
     this.y -= rowHeight;
   }
@@ -655,126 +704,147 @@ export async function buildReadingPdf(payload, interpretation) {
   drawAspectsTable(cursor, payload);
 
   cursor.sectionBreak();
-  cursor.columnText = true; // reading paragraphs in two balanced columns per section
-  cursor.keepTogether(cursor.measureHeading("Your True-Sky Chart at a Glance", 20) + cursor.measureColumns(sections.chartGlance) + (facts.hasStelliums ? cursor.measureDataLine(`Stelliums detected: ${describeStelliums(facts.stelliums)}`) : 0));
-  cursor.heading("Your True-Sky Chart at a Glance", 20, { kicker: "SECTION 1" });
-  cursor.sectionText(sections.chartGlance);
-  if (facts.hasStelliums) {
-    cursor.boldDataLine(`Stelliums detected: ${describeStelliums(facts.stelliums)}`);
-  }
+  cursor.card(() => {
+    cursor.heading("Your True-Sky Chart at a Glance", 20, { kicker: "SECTION 1" });
+    cursor.sectionText(sections.chartGlance);
+    if (facts.hasStelliums) {
+      cursor.boldDataLine(`Stelliums detected: ${describeStelliums(facts.stelliums)}`);
+    }
+  });
 
-  cursor.sectionBreak();
-  cursor.keepTogether(cursor.measureHeading("Ophiuchus: The Hidden Thirteenth Sign", 20) + cursor.measureColumns(sections.ophiuchusSection));
-  cursor.heading("Ophiuchus: The Hidden Thirteenth Sign", 20, { kicker: "SECTION 2" });
-  cursor.sectionText(sections.ophiuchusSection);
+  cursor.card(() => {
+    cursor.heading("Ophiuchus: The Hidden Thirteenth Sign", 20, { kicker: "SECTION 2" });
+    cursor.sectionText(sections.ophiuchusSection);
+  });
 
-  cursor.keepTogether(cursor.measureHeading("The 13th House", 20) + cursor.measureDataLine(`Occupants: ${describeOccupants(facts.house13Occupants)}`) + cursor.measureColumns(sections.house13Section));
-  cursor.heading("The 13th House", 20, { kicker: "SECTION 3" });
-  cursor.boldDataLine(`Occupants: ${describeOccupants(facts.house13Occupants)}`);
-  cursor.sectionText(sections.house13Section);
+  cursor.card(() => {
+    cursor.heading("The 13th House", 20, { kicker: "SECTION 3" });
+    cursor.boldDataLine(`Occupants: ${describeOccupants(facts.house13Occupants)}`);
+    cursor.sectionText(sections.house13Section);
 
-  // Every planet and point below gets its own heading and its own section --
-  // never two points folded into one paragraph the way "Core Self: Sun &
-  // Ascendant" or "Outer Planets: Uranus, Neptune & Pluto" used to.
-  cursor.sectionBreak();
-  cursor.keepTogether(cursor.measureHeading("Sun", 19) + cursor.measureDataLine(pointDataLineText(payload, "Sun", "Sun")) + cursor.measureColumns(sections.sunSection));
-  cursor.heading("Sun", 19, { kicker: "SECTION 4" });
-  drawPointDataLine(cursor, payload, "Sun", "Sun");
-  cursor.sectionText(sections.sunSection);
-  cursor.keepTogether(cursor.measureHeading("Ascendant", 19) + cursor.measureDataLine(pointDataLineText(payload, "Ascendant", "Ascendant")) + cursor.measureColumns(sections.ascendantSection));
-  cursor.heading("Ascendant", 19, { kicker: "SECTION 5" });
-  drawPointDataLine(cursor, payload, "Ascendant", "Ascendant");
-  cursor.sectionText(sections.ascendantSection);
-  cursor.keepTogether(cursor.measureHeading("Moon", 19) + cursor.measureDataLine(pointDataLineText(payload, "Moon", "Moon")) + cursor.measureColumns(sections.moonSection));
-  cursor.heading("Moon", 19, { kicker: "SECTION 6" });
-  drawPointDataLine(cursor, payload, "Moon", "Moon");
-  cursor.sectionText(sections.moonSection);
+    // Every planet and point below gets its own heading and its own section --
+    // never two points folded into one paragraph the way "Core Self: Sun &
+    // Ascendant" or "Outer Planets: Uranus, Neptune & Pluto" used to.
+  });
 
-  cursor.sectionBreak();
-  cursor.keepTogether(cursor.measureHeading("Mercury", 19) + cursor.measureDataLine(pointDataLineText(payload, "Mercury", "Mercury")) + cursor.measureColumns(sections.mercurySection));
-  cursor.heading("Mercury", 19, { kicker: "SECTION 7" });
-  drawPointDataLine(cursor, payload, "Mercury", "Mercury");
-  cursor.sectionText(sections.mercurySection);
-  cursor.keepTogether(cursor.measureHeading("Venus", 19) + cursor.measureDataLine(pointDataLineText(payload, "Venus", "Venus")) + cursor.measureColumns(sections.venusSection));
-  cursor.heading("Venus", 19, { kicker: "SECTION 8" });
-  drawPointDataLine(cursor, payload, "Venus", "Venus");
-  cursor.sectionText(sections.venusSection);
-  cursor.keepTogether(cursor.measureHeading("Mars", 19) + cursor.measureDataLine(pointDataLineText(payload, "Mars", "Mars")) + cursor.measureColumns(sections.marsSection));
-  cursor.heading("Mars", 19, { kicker: "SECTION 9" });
-  drawPointDataLine(cursor, payload, "Mars", "Mars");
-  cursor.sectionText(sections.marsSection);
+  cursor.card(() => {
+    cursor.heading("Sun", 19, { kicker: "SECTION 4" });
+    drawPointDataLine(cursor, payload, "Sun", "Sun");
+    cursor.sectionText(sections.sunSection);
+  });
 
-  cursor.sectionBreak();
-  cursor.keepTogether(cursor.measureHeading("Jupiter", 19) + cursor.measureDataLine(pointDataLineText(payload, "Jupiter", "Jupiter")) + cursor.measureColumns(sections.jupiterSection));
-  cursor.heading("Jupiter", 19, { kicker: "SECTION 10" });
-  drawPointDataLine(cursor, payload, "Jupiter", "Jupiter");
-  cursor.sectionText(sections.jupiterSection);
-  cursor.keepTogether(cursor.measureHeading("Saturn", 19) + cursor.measureDataLine(pointDataLineText(payload, "Saturn", "Saturn")) + cursor.measureColumns(sections.saturnSection));
-  cursor.heading("Saturn", 19, { kicker: "SECTION 11" });
-  drawPointDataLine(cursor, payload, "Saturn", "Saturn");
-  cursor.sectionText(sections.saturnSection);
+  cursor.card(() => {
+    cursor.heading("Ascendant", 19, { kicker: "SECTION 5" });
+    drawPointDataLine(cursor, payload, "Ascendant", "Ascendant");
+    cursor.sectionText(sections.ascendantSection);
+  });
 
-  cursor.sectionBreak();
-  cursor.keepTogether(cursor.measureHeading("North Node", 19) + cursor.measureDataLine(pointDataLineText(payload, "NorthNode", "North Node")) + cursor.measureColumns(sections.northNodeSection));
-  cursor.heading("North Node", 19, { kicker: "SECTION 12" });
-  drawPointDataLine(cursor, payload, "NorthNode", "North Node");
-  cursor.sectionText(sections.northNodeSection);
-  cursor.keepTogether(cursor.measureHeading("South Node", 19) + cursor.measureDataLine(pointDataLineText(payload, "SouthNode", "South Node")) + cursor.measureColumns(sections.southNodeSection));
-  cursor.heading("South Node", 19, { kicker: "SECTION 13" });
-  drawPointDataLine(cursor, payload, "SouthNode", "South Node");
-  cursor.sectionText(sections.southNodeSection);
-  cursor.keepTogether(cursor.measureHeading("Midheaven", 19) + cursor.measureDataLine(pointDataLineText(payload, "MC", "Midheaven")) + cursor.measureColumns(sections.midheavenSection));
-  cursor.heading("Midheaven", 19, { kicker: "SECTION 14" });
-  drawPointDataLine(cursor, payload, "MC", "Midheaven");
-  cursor.sectionText(sections.midheavenSection);
+  cursor.card(() => {
+    cursor.heading("Moon", 19, { kicker: "SECTION 6" });
+    drawPointDataLine(cursor, payload, "Moon", "Moon");
+    cursor.sectionText(sections.moonSection);
+  });
 
-  cursor.sectionBreak();
-  cursor.keepTogether(cursor.measureHeading("Uranus", 19) + cursor.measureDataLine(pointDataLineText(payload, "Uranus", "Uranus")) + cursor.measureColumns(sections.uranusSection));
-  cursor.heading("Uranus", 19, { kicker: "SECTION 15" });
-  drawPointDataLine(cursor, payload, "Uranus", "Uranus");
-  cursor.sectionText(sections.uranusSection);
-  cursor.keepTogether(cursor.measureHeading("Neptune", 19) + cursor.measureDataLine(pointDataLineText(payload, "Neptune", "Neptune")) + cursor.measureColumns(sections.neptuneSection));
-  cursor.heading("Neptune", 19, { kicker: "SECTION 16" });
-  drawPointDataLine(cursor, payload, "Neptune", "Neptune");
-  cursor.sectionText(sections.neptuneSection);
-  cursor.keepTogether(cursor.measureHeading("Pluto", 19) + cursor.measureDataLine(pointDataLineText(payload, "Pluto", "Pluto")) + cursor.measureColumns(sections.plutoSection));
-  cursor.heading("Pluto", 19, { kicker: "SECTION 17" });
-  drawPointDataLine(cursor, payload, "Pluto", "Pluto");
-  cursor.sectionText(sections.plutoSection);
+  cursor.card(() => {
+    cursor.heading("Mercury", 19, { kicker: "SECTION 7" });
+    drawPointDataLine(cursor, payload, "Mercury", "Mercury");
+    cursor.sectionText(sections.mercurySection);
+  });
 
-  cursor.sectionBreak();
-  cursor.keepTogether(cursor.measureHeading("Chiron", 19) + cursor.measureDataLine(pointDataLineText(payload, "Chiron", "Chiron")) + cursor.measureColumns(sections.chironSection));
-  cursor.heading("Chiron", 19, { kicker: "SECTION 18" });
-  drawPointDataLine(cursor, payload, "Chiron", "Chiron");
-  cursor.sectionText(sections.chironSection);
+  cursor.card(() => {
+    cursor.heading("Venus", 19, { kicker: "SECTION 8" });
+    drawPointDataLine(cursor, payload, "Venus", "Venus");
+    cursor.sectionText(sections.venusSection);
+  });
 
-  cursor.sectionBreak();
-  cursor.keepTogether(cursor.measureHeading("Lilith and Eve Axis", 19) + cursor.measureColumns(sections.lilithEveAxis));
-  cursor.heading("Lilith and Eve Axis", 19, { kicker: "SECTION 19" });
-  cursor.sectionText(sections.lilithEveAxis);
+  cursor.card(() => {
+    cursor.heading("Mars", 19, { kicker: "SECTION 9" });
+    drawPointDataLine(cursor, payload, "Mars", "Mars");
+    cursor.sectionText(sections.marsSection);
+  });
 
-  cursor.keepTogether(cursor.measureHeading("All 13 Houses", 19) + 14 * 24 + 60 + cursor.measureColumns(sections.allHousesNarrative));
-  cursor.heading("All 13 Houses", 19, { kicker: "SECTION 20" });
-  drawAllHousesTable(cursor, facts);
-  cursor.spacer(16);
-  cursor.sectionText(sections.allHousesNarrative);
+  cursor.card(() => {
+    cursor.heading("Jupiter", 19, { kicker: "SECTION 10" });
+    drawPointDataLine(cursor, payload, "Jupiter", "Jupiter");
+    cursor.sectionText(sections.jupiterSection);
+  });
 
-  cursor.sectionBreak();
-  cursor.keepTogether(cursor.measureHeading("Major Aspect Patterns", 19) + cursor.measureColumns(sections.aspectPatterns));
-  cursor.heading("Major Aspect Patterns", 19, { kicker: "SECTION 21" });
-  cursor.sectionText(sections.aspectPatterns);
+  cursor.card(() => {
+    cursor.heading("Saturn", 19, { kicker: "SECTION 11" });
+    drawPointDataLine(cursor, payload, "Saturn", "Saturn");
+    cursor.sectionText(sections.saturnSection);
+  });
 
-  cursor.sectionBreak();
-  cursor.keepTogether(cursor.measureHeading("Tropical vs. True Sky", 19) + ((payload.tropicalComparison || []).length + 1) * 23 + 20);
-  cursor.heading("Tropical vs. True Sky", 19, { kicker: "SECTION 22" });
-  drawTropicalComparisonTable(cursor, payload);
-  cursor.spacer(16);
-  cursor.sectionText(sections.tropicalDifferential);
+  cursor.card(() => {
+    cursor.heading("North Node", 19, { kicker: "SECTION 12" });
+    drawPointDataLine(cursor, payload, "NorthNode", "North Node");
+    cursor.sectionText(sections.northNodeSection);
+  });
 
-  cursor.sectionBreak();
-  cursor.keepTogether(cursor.measureHeading("Integrated Synthesis", 19) + cursor.measureColumns(sections.integratedSynthesis));
-  cursor.heading("Integrated Synthesis", 19, { kicker: "SECTION 23" });
-  cursor.sectionText(sections.integratedSynthesis);
+  cursor.card(() => {
+    cursor.heading("South Node", 19, { kicker: "SECTION 13" });
+    drawPointDataLine(cursor, payload, "SouthNode", "South Node");
+    cursor.sectionText(sections.southNodeSection);
+  });
+
+  cursor.card(() => {
+    cursor.heading("Midheaven", 19, { kicker: "SECTION 14" });
+    drawPointDataLine(cursor, payload, "MC", "Midheaven");
+    cursor.sectionText(sections.midheavenSection);
+  });
+
+  cursor.card(() => {
+    cursor.heading("Uranus", 19, { kicker: "SECTION 15" });
+    drawPointDataLine(cursor, payload, "Uranus", "Uranus");
+    cursor.sectionText(sections.uranusSection);
+  });
+
+  cursor.card(() => {
+    cursor.heading("Neptune", 19, { kicker: "SECTION 16" });
+    drawPointDataLine(cursor, payload, "Neptune", "Neptune");
+    cursor.sectionText(sections.neptuneSection);
+  });
+
+  cursor.card(() => {
+    cursor.heading("Pluto", 19, { kicker: "SECTION 17" });
+    drawPointDataLine(cursor, payload, "Pluto", "Pluto");
+    cursor.sectionText(sections.plutoSection);
+  });
+
+  cursor.card(() => {
+    cursor.heading("Chiron", 19, { kicker: "SECTION 18" });
+    drawPointDataLine(cursor, payload, "Chiron", "Chiron");
+    cursor.sectionText(sections.chironSection);
+  });
+
+  cursor.card(() => {
+    cursor.heading("Lilith and Eve Axis", 19, { kicker: "SECTION 19" });
+    cursor.sectionText(sections.lilithEveAxis);
+  });
+
+  cursor.card(() => {
+    cursor.heading("All 13 Houses", 19, { kicker: "SECTION 20" });
+    drawAllHousesTable(cursor, facts);
+    cursor.spacer(16);
+    cursor.sectionText(sections.allHousesNarrative);
+  });
+
+  cursor.card(() => {
+    cursor.heading("Major Aspect Patterns", 19, { kicker: "SECTION 21" });
+    cursor.sectionText(sections.aspectPatterns);
+  });
+
+  cursor.card(() => {
+    cursor.heading("Tropical vs. True Sky", 19, { kicker: "SECTION 22" });
+    drawTropicalComparisonTable(cursor, payload);
+    cursor.spacer(16);
+    cursor.sectionText(sections.tropicalDifferential);
+  });
+
+  cursor.card(() => {
+    cursor.heading("Integrated Synthesis", 19, { kicker: "SECTION 23" });
+    cursor.sectionText(sections.integratedSynthesis);
+  });
 
   drawDisclaimer(cursor);
 
@@ -1019,7 +1089,7 @@ function drawPlacementsTable(cursor, payload) {
 
 function drawAllHousesTable(cursor, facts) {
   cursor.spacer(6);
-  const widths = [60, PAGE_SIZE[0] - MARGIN * 2 - 60];
+  const widths = [60, cursor.width - 60];
   // Keep the 13-row table together when it can fit on a page.
   cursor.ensureSpace(14 * 24 + 40);
   cursor.row(["House", "Occupants"], widths, { bold: true, size: 13.5 });
@@ -1062,7 +1132,7 @@ function drawAspectsTable(cursor, payload) {
 
 function drawTropicalComparisonTable(cursor, payload) {
   cursor.spacer(6);
-  const widths = [130, 150, 150, 70];
+  const widths = [124, 140, 140, 66];
   cursor.ensureSpace(((payload.tropicalComparison || []).length + 1) * 23);
   cursor.row(["Point", "Tropical", "True Sky", "Changed"], widths, { bold: true, size: 13.5 });
   (payload.tropicalComparison || []).forEach((c, i) => {
