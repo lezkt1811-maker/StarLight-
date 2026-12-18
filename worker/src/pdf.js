@@ -259,19 +259,65 @@ class Cursor {
     this.page.drawRectangle({ x: 0, y, width: half, height: bandHeight, color: ACCENT });
     this.page.drawRectangle({ x: half, y, width: half, height: bandHeight, color: MAGENTA });
   }
+  /* Two-column mode for the long reading text: x/width follow the current
+     column, and running out of room moves to the right-hand column before
+     starting a new page. Tables stay full width (endColumns() first). */
+  get x() {
+    return this.cols ? MARGIN + this.cols.idx * (this.cols.width + this.cols.gap) : MARGIN;
+  }
+  get width() {
+    return this.cols ? this.cols.width : PAGE_SIZE[0] - MARGIN * 2;
+  }
+  startColumns() {
+    const gap = 22;
+    this.cols = { gap, width: (PAGE_SIZE[0] - MARGIN * 2 - gap) / 2, idx: 0, top: this.y };
+  }
+  endColumns(freshPage = false) {
+    if (!this.cols) return;
+    const usedRight = this.cols.idx === 1;
+    const usedAny = usedRight || this.cols.top - this.y > 40;
+    this.cols = null;
+    // the left column is full once the right one has started, so carry on on a fresh page
+    if (usedRight || (freshPage && usedAny)) this.newPage();
+  }
   ensureSpace(height) {
-    if (this.y - height < MARGIN) this.newPage();
+    if (this.y - height >= MARGIN) return;
+    // only use the right-hand column if it has room for this block too
+    if (this.cols && this.cols.idx === 0 && this.cols.top - height >= MARGIN) {
+      this.cols.idx = 1;
+      this.y = this.cols.top;
+      return;
+    }
+    this.newPage();
+    if (this.cols) {
+      this.cols.idx = 0;
+      this.cols.top = this.y;
+    }
   }
   heading(text, size = 14, opts = {}) {
     this.ensureSpace(size * 2 + 60);
     if (opts.kicker) {
-      this.page.drawText(opts.kicker, { x: MARGIN, y: this.y, size: 10, font: this.boldFont, color: MUTED });
+      this.page.drawText(opts.kicker, { x: this.x, y: this.y, size: 10, font: this.boldFont, color: MUTED });
       // leave room for the heading's capital letters under the small label
       this.y -= Math.round(size * 0.8) + 6;
     }
-    this.page.drawText(text, { x: MARGIN, y: this.y, size, font: this.boldFont, color: ACCENT });
+    // wrap long titles so they fit a column
+    const lines = [];
+    let cur = "";
+    String(text).split(" ").forEach((w) => {
+      const t = cur ? cur + " " + w : w;
+      if (cur && this.boldFont.widthOfTextAtSize(t, size) > this.width) {
+        lines.push(cur);
+        cur = w;
+      } else cur = t;
+    });
+    lines.push(cur);
+    lines.forEach((l, i) => {
+      if (i) this.y -= size + 4;
+      this.page.drawText(l, { x: this.x, y: this.y, size, font: this.boldFont, color: ACCENT });
+    });
     this.y -= 12;
-    this.page.drawLine({ start: { x: MARGIN, y: this.y }, end: { x: MARGIN + 46, y: this.y }, thickness: 2, color: MAGENTA });
+    this.page.drawLine({ start: { x: this.x, y: this.y }, end: { x: this.x + 46, y: this.y }, thickness: 2, color: MAGENTA });
     this.y -= 22;
   }
   /* Wraps word-by-word (not a single string draw) so a line can mix the
@@ -280,7 +326,7 @@ class Cursor {
      uniform wall of same-weight text. Default size/lineHeight bumped (10.5/16
      -> 11.5/17) for comfortable mobile reading without constant zooming. */
   paragraph(text, size = 14, lineHeight = 21.5) {
-    const maxWidth = PAGE_SIZE[0] - MARGIN * 2;
+    const maxWidth = this.width;
     const spaceWidth = this.font.widthOfTextAtSize(" ", size);
     const tokens = tokenizeRich(text);
     let line = [];
@@ -323,7 +369,7 @@ class Cursor {
      house-occupant lines all use this instead of a plain paragraph. */
   boldDataLine(text, size = 13, lineHeight = 18) {
     const indent = 14;
-    const maxWidth = PAGE_SIZE[0] - MARGIN * 2 - indent;
+    const maxWidth = this.width - indent;
     const words = String(text || "").split(/\s+/).filter(Boolean);
     const spaceWidth = this.boldFont.widthOfTextAtSize(" ", size);
     const lines = [];
@@ -347,11 +393,11 @@ class Cursor {
     this.ensureSpace(lines.length * lineHeight + 8);
     const barTop = this.y + 3;
     lines.forEach((l) => {
-      this.page.drawText(l, { x: MARGIN + indent, y: this.y, size, font: this.boldFont, color: HIGHLIGHT });
+      this.page.drawText(l, { x: this.x + indent, y: this.y, size, font: this.boldFont, color: HIGHLIGHT });
       this.y -= lineHeight;
     });
     const barBottom = this.y + lineHeight - 3;
-    this.page.drawRectangle({ x: MARGIN, y: barBottom, width: 2.5, height: barTop - barBottom, color: MAGENTA });
+    this.page.drawRectangle({ x: this.x, y: barBottom, width: 2.5, height: barTop - barBottom, color: MAGENTA });
     this.y -= 8;
   }
   /* Draws one wrapped line as a sequence of words rather than a single
@@ -360,7 +406,7 @@ class Cursor {
   drawLine(tokens, size, lineHeight) {
     this.ensureSpace(lineHeight);
     const spaceWidth = this.font.widthOfTextAtSize(" ", size);
-    let x = MARGIN;
+    let x = this.x;
     tokens.forEach((tok) => {
       const f = tok.bold ? this.boldFont : this.font;
       this.page.drawText(tok.word, { x, y: this.y, size, font: f, color: tok.bold ? HIGHLIGHT : INK });
@@ -450,9 +496,11 @@ class Cursor {
      and a good few lines of text; otherwise move to a new page. Replaces the old
      fixed page breaks that left many pages half empty. */
   sectionBreak() {
-    if (PAGE_SIZE[1] - MARGIN - this.y < 40) return; // already at the top of a page
+    const top = this.cols ? this.cols.top : PAGE_SIZE[1] - MARGIN;
+    if (top - this.y < 40) return; // already at the top of a page or column
     this.ensureSpace(200);
-    if (PAGE_SIZE[1] - MARGIN - this.y > 40) this.y -= 22;
+    const top2 = this.cols ? this.cols.top : PAGE_SIZE[1] - MARGIN;
+    if (top2 - this.y > 40) this.y -= 22;
   }
   spacer(h = 10) {
     this.y -= h;
@@ -485,6 +533,7 @@ export async function buildReadingPdf(payload, interpretation) {
   drawAspectsTable(cursor, payload);
 
   cursor.sectionBreak();
+  cursor.startColumns();
   cursor.heading("Your True-Sky Chart at a Glance", 20, { kicker: "SECTION 1" });
   cursor.sectionText(sections.chartGlance);
   if (facts.hasStelliums) {
@@ -563,18 +612,25 @@ export async function buildReadingPdf(payload, interpretation) {
   cursor.heading("Lilith and Eve Axis", 19, { kicker: "SECTION 19" });
   cursor.sectionText(sections.lilithEveAxis);
 
+  // Table sections start a fresh page: title and table full width, then the text in columns.
+  cursor.endColumns(true);
   cursor.heading("All 13 Houses", 19, { kicker: "SECTION 20" });
-  cursor.sectionText(sections.allHousesNarrative);
   drawAllHousesTable(cursor, facts);
+  cursor.spacer(16);
+  cursor.startColumns();
+  cursor.sectionText(sections.allHousesNarrative);
 
   cursor.sectionBreak();
   cursor.heading("Major Aspect Patterns", 19, { kicker: "SECTION 21" });
   cursor.sectionText(sections.aspectPatterns);
 
   cursor.sectionBreak();
+  cursor.endColumns(true);
   cursor.heading("Tropical vs. True Sky", 19, { kicker: "SECTION 22" });
-  cursor.sectionText(sections.tropicalDifferential);
   drawTropicalComparisonTable(cursor, payload);
+  cursor.spacer(16);
+  cursor.startColumns();
+  cursor.sectionText(sections.tropicalDifferential);
 
   cursor.sectionBreak();
   cursor.heading("Integrated Synthesis", 19, { kicker: "SECTION 23" });
