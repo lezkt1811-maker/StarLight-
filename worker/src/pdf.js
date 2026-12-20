@@ -536,7 +536,7 @@ class Cursor {
      longer than the room left on the page, both columns are filled and the
      rest continues the same way on the next page. */
   columnItems(text, size, lineHeight) {
-    const colW = (PAGE_SIZE[0] - MARGIN * 2 - 22) / 2;
+    const colW = (this.width - 22) / 2;
     const paraGap = 13;
     const spaceWidth = this.font.widthOfTextAtSize(" ", size);
     const paragraphs = String(text || "").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
@@ -607,7 +607,7 @@ class Cursor {
   }
   sectionColumns(text, size, lineHeight) {
     const gap = 22;
-    const colW = (PAGE_SIZE[0] - MARGIN * 2 - gap) / 2;
+    const colW = (this.width - gap) / 2;
     const paraGap = 13;
     const spaceWidth = this.font.widthOfTextAtSize(" ", size);
     const items = this.columnItems(text, size, lineHeight);
@@ -668,8 +668,8 @@ class Cursor {
         right = take(rest, room);
       }
       rest = trimGaps(rest);
-      const h1 = drawCol(left, MARGIN);
-      const h2 = drawCol(right, MARGIN + colW + gap);
+      const h1 = drawCol(left, this.x);
+      const h2 = drawCol(right, this.x + colW + gap);
       this.y -= Math.max(h1, h2);
       if (rest.length) this.newPage();
     }
@@ -695,6 +695,9 @@ export async function buildReadingPdf(payload, interpretation) {
   const facts = deriveChartFacts(payload);
   const sections = interpretation || fallbackSections(payload, facts);
   const cursor = new Cursor(doc, font, boldFont);
+  // Section paragraphs run in two balanced columns inside each section card:
+  // shorter lines read more easily on a phone when zoomed to one column.
+  cursor.columnText = true;
   const logoImage = await embedLogoBadge(doc);
 
   drawCover(cursor, payload, logoImage);
