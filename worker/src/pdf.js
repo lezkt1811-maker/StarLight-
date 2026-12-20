@@ -1,4 +1,6 @@
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, rgb } from "pdf-lib";
+import fontkit from "@pdf-lib/fontkit";
+import { SANS_REGULAR_TTF_BASE64, SANS_BOLD_TTF_BASE64 } from "./fonts.js";
 import { deriveChartFacts, describeOccupants, describeStelliums } from "./facts.js";
 import { LOGO_BADGE_PNG_BASE64 } from "./logo.js";
 
@@ -678,10 +680,18 @@ class Cursor {
   }
 }
 
+/* Embeds the bundled Liberation Sans fonts (see fonts.js for why they are embedded
+   rather than using pdf-lib's non-embedded standard Helvetica). */
+async function embedSansFonts(doc) {
+  doc.registerFontkit(fontkit);
+  const font = await doc.embedFont(base64ToBytes(SANS_REGULAR_TTF_BASE64));
+  const boldFont = await doc.embedFont(base64ToBytes(SANS_BOLD_TTF_BASE64));
+  return { font, boldFont };
+}
+
 export async function buildReadingPdf(payload, interpretation) {
   const doc = await PDFDocument.create();
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const boldFont = await doc.embedFont(StandardFonts.HelveticaBold);
+  const { font, boldFont } = await embedSansFonts(doc);
   const facts = deriveChartFacts(payload);
   const sections = interpretation || fallbackSections(payload, facts);
   const cursor = new Cursor(doc, font, boldFont);
@@ -858,8 +868,7 @@ export async function buildReadingPdf(payload, interpretation) {
    product is scoped to Black Moon Lilith, Eve, and the axis between them. */
 export async function buildMiniReadingPdf(payload, interpretation) {
   const doc = await PDFDocument.create();
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const boldFont = await doc.embedFont(StandardFonts.HelveticaBold);
+  const { font, boldFont } = await embedSansFonts(doc);
   const facts = deriveChartFacts(payload);
   const sections = interpretation || fallbackMiniSections(facts);
   const cursor = new Cursor(doc, font, boldFont);
@@ -1066,23 +1075,28 @@ function buildPointColorByName(payload) {
    color, its true-sky and tropical sign/constellation in that sign's color,
    and retrograde flagged in red -- not the plain monochrome table this used
    to be. */
+/* "Your Planets" -- the simple list first, like the planet list on the site:
+   big type, only what you need to read a placement (point, true-sky sign,
+   degree, house, Rx). The tropical comparison is left for the 12 vs 13
+   section later in the reading. Always starts on its own page. */
 function drawPlacementsTable(cursor, payload) {
-  // Keep the whole table on one page instead of leaving two rows under the wheel.
-  cursor.ensureSpace(17 + 30 + ((payload.points || []).length + 1) * 23);
-  cursor.heading("Placements Reference", 17);
-  const widths = [134, 50, 140, 140, 40];
-  cursor.row(["Point", "House", "True Sky", "Tropical", "Rx"], widths, { bold: true, size: 13.5 });
-  (payload.points || []).forEach((p, i) => {
+  const size = 19;
+  const points = payload.points || [];
+  cursor.newPage();
+  cursor.heading("Your Planets", 20);
+  const widths = [200, 160, 60, 60, 24];
+  cursor.row(["Point", "Sign", "Deg", "House", ""], widths, { bold: true, size: 15 });
+  points.forEach((p, i) => {
     cursor.coloredRow(
       [
         { text: p.name, color: colorForPoint(p.key), bold: true },
-        { text: p.house },
-        { text: `${p.trueSky.constellation} ${Math.floor(p.trueSky.degree)}°`, color: colorForSign(p.trueSky.constellation), bold: true },
-        { text: `${p.tropical.sign} ${Math.floor(p.tropical.degree)}°`, color: colorForSign(p.tropical.sign), bold: true },
+        { text: p.trueSky.constellation, color: colorForSign(p.trueSky.constellation), bold: true },
+        { text: `${Math.floor(p.trueSky.degree)}\u00b0`, color: INK },
+        { text: p.house, color: INK },
         { text: p.retrograde ? "Rx" : "", color: RX_RED, bold: true },
       ],
       widths,
-      { band: i % 2 === 1 }
+      { band: i % 2 === 1, size }
     );
   });
 }
@@ -1104,16 +1118,17 @@ function drawAllHousesTable(cursor, facts) {
    trine, etc.) -- not a plain monochrome table. */
 function drawAspectsTable(cursor, payload) {
   // Same full-width, color-coded table style as the Placements Reference above.
-  cursor.spacer(10);
-  cursor.ensureSpace(17 + 30 + 4 * 23);
-  cursor.heading("Major Aspects", 17);
+  const size = 15;
+  cursor.spacer(14);
+  cursor.ensureSpace(20 + 30 + 4 * (size + 10));
+  cursor.heading("Your Aspects", 20);
   const colorByName = buildPointColorByName(payload);
   const widths = [170, 130, 160, 44];
-  const header = () => cursor.row(["Point 1", "Aspect", "Point 2", "Orb"], widths, { bold: true, size: 13.5 });
+  const header = () => cursor.row(["Point 1", "Aspect", "Point 2", "Orb"], widths, { bold: true, size: 14 });
   header();
   (payload.aspects || []).forEach((a, i) => {
     // when the list continues onto a new page, repeat the column labels there
-    if (cursor.y - 23 < MARGIN) {
+    if (cursor.y - (size + 10) < MARGIN) {
       cursor.newPage();
       header();
     }
@@ -1125,7 +1140,7 @@ function drawAspectsTable(cursor, payload) {
         { text: `${a.orb}\u00b0` },
       ],
       widths,
-      { band: i % 2 === 1 }
+      { band: i % 2 === 1, size }
     );
   });
 }

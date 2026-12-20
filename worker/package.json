@@ -9,6 +9,7 @@
     "bundle": "esbuild src/index.js --bundle --minify --format=esm --platform=neutral --target=es2022 --main-fields=module,main --outfile=dist/bundle.js"
   },
   "dependencies": {
+    "@pdf-lib/fontkit": "^1.1.1",
     "pdf-lib": "^1.17.1"
   },
   "devDependencies": {
