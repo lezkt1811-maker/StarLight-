@@ -1,11 +1,12 @@
-import { PDFDocument, rgb } from "pdf-lib";
+import { PDFDocument, PDFName, PDFNull, rgb } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import { SANS_REGULAR_TTF_BASE64, SANS_BOLD_TTF_BASE64 } from "./fonts.js";
 import { deriveChartFacts, describeOccupants, describeStelliums } from "./facts.js";
 import { LOGO_BADGE_PNG_BASE64 } from "./logo.js";
 
-const PAGE_SIZE = [420, 720]; // narrow, phone-shaped page: the same type reads ~1.5x larger on a phone screen
-const MARGIN = 36; // 3/4-inch margins: comfortable for print, more room for larger type on a phone
+const PAGE_SIZE = [420, 860]; // phone-shaped portrait page (about the shape of a phone screen): type reads large with no side-scrolling
+const MARGIN = 36; // side and bottom margin
+const TOP_MARGIN = 58; // room for the running header (section name) above the content
 // Dark purple page, not white-with-black-text -- matches the live site's own
 // cosmic dark theme (body background #070B14, violet/magenta gradient accents)
 // instead of reading like a plain printout.
@@ -81,14 +82,37 @@ const ASPECT_COLOR = {
   Sextile: rgb(1, 0.902, 0),
 };
 
+/* Keeps every colored word readable on the dark page: a color whose contrast
+   against the card background is under 4.5:1 is lightened toward white just
+   enough to reach it, so it keeps its hue (same color family as the site). */
+function luminance(c) {
+  const ch = (v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+  return 0.2126 * ch(c.red) + 0.7152 * ch(c.green) + 0.0722 * ch(c.blue);
+}
+const contrastCache = new Map();
+function readable(c) {
+  const key = `${c.red},${c.green},${c.blue}`;
+  if (contrastCache.has(key)) return contrastCache.get(key);
+  const bg = luminance(CARD_BG);
+  let out = c;
+  for (let t = 0; t <= 1.0001; t += 0.05) {
+    const m = rgb(c.red + (1 - c.red) * t, c.green + (1 - c.green) * t, c.blue + (1 - c.blue) * t);
+    if ((luminance(m) + 0.05) / (bg + 0.05) >= 4.5) {
+      out = m;
+      break;
+    }
+  }
+  contrastCache.set(key, out);
+  return out;
+}
 function colorForPoint(key) {
-  return PLANET_COLOR[key] || INK;
+  return readable(PLANET_COLOR[key] || INK);
 }
 function colorForSign(name) {
-  return SIGN_COLOR[name] || MUTED;
+  return readable(SIGN_COLOR[name] || MUTED);
 }
 function colorForAspect(name) {
-  return ASPECT_COLOR[name] || HIGHLIGHT;
+  return readable(ASPECT_COLOR[name] || HIGHLIGHT);
 }
 
 /* Chart terms worth bolding inline so a dense paragraph has scan anchors
@@ -210,10 +234,17 @@ class Cursor {
   }
   newPage() {
     this.page = this.doc.addPage(PAGE_SIZE);
-    this.y = PAGE_SIZE[1] - MARGIN;
+    this.y = PAGE_SIZE[1] - TOP_MARGIN;
     this.drawPageBackground();
-    this.drawTopBand();
-    this.drawStarBorder();
+    // the cover keeps its gold stars; reading pages stay calm (header rule only)
+    if (!this.pageLabels) {
+      this.pageLabels = [];
+      this.drawTopBand();
+      this.drawStarBorder();
+    }
+    this.pageLabels.push(this.label || "");
+    this.pageHasContent = false;
+    if (this.repeatHeader) this.repeatHeader();
   }
   /* A scattered gold star/sparkle accent along the top and bottom edges of
      every page only -- no longer runs down the left/right sides, since those
@@ -278,8 +309,8 @@ class Cursor {
   card(draw) {
     const pad = 14;
     const between = 16;
-    const full = PAGE_SIZE[1] - MARGIN * 2;
-    const pageTop = PAGE_SIZE[1] - MARGIN;
+    const full = PAGE_SIZE[1] - TOP_MARGIN - MARGIN;
+    const pageTop = PAGE_SIZE[1] - TOP_MARGIN;
     const noopPage = { drawText: () => {}, drawRectangle: () => {}, drawLine: () => {}, drawSvgPath: () => {}, drawImage: () => {} };
     // Dry run from a given start y, with real page breaks simulated, to find
     // where the card ends and how many pages it covers -- nothing is drawn.
@@ -288,11 +319,13 @@ class Cursor {
       let pages = 0;
       let draws = 0;
       let firstPageDraws = -1;
+      this.simulating = true;
       this.page = { ...noopPage, drawText: () => draws++ };
       this.newPage = () => {
         if (pages === 0) firstPageDraws = draws;
         pages++;
         this.y = pageTop;
+        if (this.repeatHeader) this.repeatHeader();
       };
       this.inset = pad;
       this.y = startY - pad;
@@ -301,7 +334,8 @@ class Cursor {
       this.page = saved.page;
       this.y = saved.y;
       this.newPage = saved.newPage;
-      return { pages, endY, firstPageDraws };
+      this.simulating = false;
+      return { pages, endY, firstPageDraws, words: draws };
     };
     // Height of the card if it had unlimited room (no page breaks).
     const unbroken = simulate(1e6);
@@ -313,7 +347,8 @@ class Cursor {
       // whole. A longer one starts right here when a fair part of the page is
       // free and continues on the next page, so pages fill evenly -- unless
       // that would leave only a line or two of it alone on the next page.
-      let splitHere = !atTop && h > full * 0.25 && room > full * 0.25;
+      // short sections (under ~180 words) are never split
+      let splitHere = !atTop && h > full * 0.25 && room > full * 0.25 && (h > full || unbroken.words >= 180);
       if (splitHere && h <= full) {
         const trial = simulate(this.y);
         const tail = pageTop - trial.endY;
@@ -329,7 +364,7 @@ class Cursor {
     const lastBottom = run.endY - pad + 16;
     const paint = (top, bottom) => {
       this.page.drawRectangle({ x: MARGIN, y: bottom, width: PAGE_SIZE[0] - MARGIN * 2, height: top - bottom, color: CARD_BG });
-      this.page.drawRectangle({ x: MARGIN, y: bottom, width: 3, height: top - bottom, color: MAGENTA });
+      this.page.drawRectangle({ x: MARGIN, y: bottom, width: 2, height: top - bottom, color: MAGENTA });
     };
     // Each page the card covers gets its panel painted first (before the
     // text), so the box looks the same whether or not it continues.
@@ -337,9 +372,13 @@ class Cursor {
     let remaining = run.pages;
     const realNewPage = this.newPage;
     this.newPage = () => {
+      const hook = this.repeatHeader;
+      this.repeatHeader = null;
       realNewPage.call(this);
+      this.repeatHeader = hook;
       remaining--;
       paint(pageTop + 10, remaining > 0 ? MARGIN - 8 : lastBottom);
+      if (hook) hook();
     };
     this.inset = pad;
     this.y = start - pad;
@@ -355,6 +394,12 @@ class Cursor {
   heading(text, size = 18, opts = {}) {
     // a title never sits at the bottom of a page without some content under it
     this.ensureSpace(size * 2 + 60 + 66);
+    if (!this.simulating && opts.toc !== false) {
+      const atTop = PAGE_SIZE[1] - TOP_MARGIN - this.y < 30;
+      this.label = text;
+      if (atTop) this.pageLabels[this.pageLabels.length - 1] = text;
+      (this.toc = this.toc || []).push({ title: text, kicker: opts.kicker || "", page: this.page, pageIndex: this.pageLabels.length - 1, y: this.y + size + 14 });
+    }
     if (opts.kicker) {
       this.page.drawText(opts.kicker, { x: this.x, y: this.y, size: 10, font: this.boldFont, color: MUTED });
       // leave room for the heading's capital letters under the small label
@@ -384,7 +429,7 @@ class Cursor {
      in gold/bold as scan anchors, instead of every paragraph being one
      uniform wall of same-weight text. Default size/lineHeight bumped (10.5/16
      -> 11.5/17) for comfortable mobile reading without constant zooming. */
-  paragraph(text, size = 15.5, lineHeight = 22) {
+  paragraph(text, size = 15.5, lineHeight = 23) {
     const maxWidth = this.width;
     const spaceWidth = this.font.widthOfTextAtSize(" ", size);
     const tokens = tokenizeRich(text);
@@ -421,7 +466,7 @@ class Cursor {
      (the prompt asks for that). paragraph() alone would collapse those -- it only
      wraps on word boundaries -- so this splits on blank lines first and renders each
      paragraph separately, with its own trailing gap, instead of one dense block. */
-  sectionText(text, size = 15.5, lineHeight = 22) {
+  sectionText(text, size = 15.5, lineHeight = 23) {
     if (this.columnText) {
       this.sectionColumns(text, size, lineHeight);
       return;
@@ -581,7 +626,7 @@ class Cursor {
      and a good few lines of text; otherwise move to a new page. Replaces the old
      fixed page breaks that left many pages half empty. */
   sectionBreak() {
-    const top = PAGE_SIZE[1] - MARGIN;
+    const top = PAGE_SIZE[1] - TOP_MARGIN;
     if (top - this.y < 40) return; // already at the top of a page
     this.ensureSpace(200);
     if (top - this.y > 40) this.y -= 22;
@@ -657,7 +702,7 @@ class Cursor {
      would not fit in the space left -- so each section stays together. A
      section taller than a full page just starts where it is. */
   keepTogether(height) {
-    const full = PAGE_SIZE[1] - MARGIN * 2;
+    const full = PAGE_SIZE[1] - TOP_MARGIN - MARGIN;
     if (height + 10 <= full && this.y - height - 10 < MARGIN) this.newPage();
   }
   sectionColumns(text, size, lineHeight) {
@@ -753,6 +798,10 @@ export async function buildReadingPdf(payload, interpretation) {
   const logoImage = await embedLogoBadge(doc);
 
   drawCover(cursor, payload, logoImage);
+  // page 2: table of contents, filled in at the end once page numbers are known
+  cursor.label = "Contents";
+  cursor.newPage();
+  const tocPage = cursor.page;
 
   if (payload.wheelImagePNG) {
     try {
@@ -770,7 +819,7 @@ export async function buildReadingPdf(payload, interpretation) {
 
   cursor.sectionBreak();
   // the written reading starts on a fresh page, after the tables
-  if (PAGE_SIZE[1] - MARGIN - cursor.y > 1) cursor.newPage();
+  if (PAGE_SIZE[1] - TOP_MARGIN - cursor.y > 1) cursor.newPage();
   cursor.card(() => {
     cursor.heading("Your True-Sky Chart at a Glance", 18, { kicker: "SECTION 1" });
     // fact line first, like the planet sections, so it never ends up alone on a page
@@ -916,7 +965,8 @@ export async function buildReadingPdf(payload, interpretation) {
 
   drawDisclaimer(cursor);
 
-  drawPageNumbers(doc, font);
+  drawTableOfContents(doc, cursor, tocPage);
+  drawRunningHeaders(doc, cursor);
 
   return doc.save();
 }
@@ -955,7 +1005,7 @@ export async function buildMiniReadingPdf(payload, interpretation) {
   cursor.sectionText(sections.axisSynthesis);
 
   drawDisclaimer(cursor);
-  drawPageNumbers(doc, font);
+  drawRunningHeaders(doc, cursor);
 
   return doc.save();
 }
@@ -1081,12 +1131,34 @@ async function drawWheelImage(doc, cursor, payload) {
   cursor.newPage();
   cursor.heading("Your Natal Wheel");
   const maxWidth = PAGE_SIZE[0] - MARGIN * 2;
-  const maxHeight = cursor.y - MARGIN;
+  const keyHeight = 3 * 20 + 24;
+  const maxHeight = cursor.y - MARGIN - keyHeight;
   const scale = Math.min(maxWidth / png.width, maxHeight / png.height, 1);
   const w = png.width * scale;
   const h = png.height * scale;
   cursor.page.drawImage(png, { x: MARGIN + (maxWidth - w) / 2, y: cursor.y - h, width: w, height: h });
-  cursor.y -= h + 10;
+  cursor.y -= h + 24;
+  drawWheelKey(cursor, payload);
+}
+
+/* Compact 3-line key under the wheel: angles, retrograde marker, stelliums. */
+function drawWheelKey(cursor, payload) {
+  const facts = deriveChartFacts(payload);
+  const where = (facts.stelliums || []).map((st) => st.location);
+  const lines = [
+    ["Angles:", "As = Ascendant (rising), Mc = Midheaven"],
+    ["Retrograde:", "R or Rx next to a degree"],
+    ["Stelliums:", where.length ? where.join(", ") : "none in this chart"],
+  ];
+  const size = 12;
+  lines.forEach(([label, text]) => {
+    cursor.page.drawText(label, { x: cursor.x, y: cursor.y, size, font: cursor.boldFont, color: HIGHLIGHT });
+    const lw = cursor.boldFont.widthOfTextAtSize(label + " ", size);
+    let t = text;
+    while (t.length > 4 && cursor.font.widthOfTextAtSize(t, size) > cursor.width - lw) t = t.slice(0, -2).replace(/[ ,]+$/, "") + "…";
+    cursor.page.drawText(t, { x: cursor.x + lw, y: cursor.y, size, font: cursor.font, color: INK });
+    cursor.y -= 20;
+  });
 }
 
 /* A bold "data chip" line before a planet section's prose -- sign, degree,
@@ -1164,10 +1236,13 @@ function drawAllHousesTable(cursor, facts) {
   const widths = [50, cursor.width - 50];
   // Start the table under its title (header + a few rows); the rest may continue.
   cursor.ensureSpace(4 * 24 + 20);
-  cursor.row(["House", "Occupants"], widths, { bold: true, size: 13.5 });
+  const header = () => cursor.row(["House", "Occupants"], widths, { bold: true, size: 13.5 });
+  header();
+  cursor.repeatHeader = header; // column labels repeat if the table continues
   for (let h = 1; h <= 13; h++) {
     cursor.wrappedRow(h, describeOccupants(facts.houseOccupants[h]), widths, { band: h % 2 === 0 });
   }
+  cursor.repeatHeader = null;
 }
 
 /* Mirrors the "✦ MAJOR ASPECTS ✦" list shown directly under the placements
@@ -1184,13 +1259,12 @@ function drawAspectsTable(cursor, payload) {
   const widths = [118, 80, 120, 30];
   const header = () => cursor.row(["Point 1", "Aspect", "Point 2", "Orb"], widths, { bold: true, size: 13 });
   header();
+  // when the list continues onto a new page, repeat the title and column labels there
+  cursor.repeatHeader = () => {
+    cursor.heading("Your Aspects \u2013 continued", 16, { toc: false });
+    header();
+  };
   (payload.aspects || []).forEach((a, i) => {
-    // when the list continues onto a new page, repeat the column labels there
-    if (cursor.y - (size + 10) < MARGIN) {
-      cursor.newPage();
-      cursor.heading("Your Aspects \u2013 continued", 16);
-      header();
-    }
     cursor.coloredRow(
       [
         { text: a.point1, color: colorByName[a.point1] || INK, bold: true },
@@ -1202,6 +1276,7 @@ function drawAspectsTable(cursor, payload) {
       { band: i % 2 === 1, size }
     );
   });
+  cursor.repeatHeader = null;
 }
 
 function drawTropicalComparisonTable(cursor, payload) {
@@ -1209,14 +1284,17 @@ function drawTropicalComparisonTable(cursor, payload) {
   const widths = [102, 88, 88, 42];
   // keep the header with at least a few rows; the rest may continue
   cursor.ensureSpace(5 * 23);
-  cursor.row(["Point", "Tropical", "True Sky", "Changed"], widths, { bold: true, size: 12.5 });
+  const header = () => cursor.row(["Point", "Tropical", "True Sky", "Changed"], widths, { bold: true, size: 12.5 });
+  header();
+  cursor.repeatHeader = header; // column labels repeat if the table continues
   (payload.tropicalComparison || []).forEach((c, i) => {
     cursor.row(
       [c.point, `${c.tropicalSign} ${Math.floor(c.tropicalDegree)}°`, `${c.trueSkyConstellation} ${Math.floor(c.trueSkyDegree)}°`, c.changedSign ? "Yes" : ""],
       widths,
-      { band: i % 2 === 1, size: 13 }
+      { band: i % 2 === 1, size: 12.5 }
     );
   });
+  cursor.repeatHeader = null;
 }
 
 function drawDisclaimer(cursor) {
@@ -1228,9 +1306,62 @@ function drawDisclaimer(cursor) {
       "the ecliptic actually passes through (including Ophiuchus), verified against astronomy references " +
       "such as Sky Map and Stellarium — that part is astronomical fact. The interpretations in this reading " +
       "are an astrological framework applied to those facts, offered for reflection and entertainment purposes.",
-    9.5,
-    13
+    12,
+    17
   );
+}
+
+/* Running header (section name) and footer (Page X of Y) on every page but the
+   cover, with a thin accent rule -- the calm replacement for the old neon band. */
+function drawRunningHeaders(doc, cursor) {
+  const pages = doc.getPages();
+  const labels = cursor.pageLabels || [];
+  let last = "";
+  pages.forEach((page, i) => {
+    const label = labels[i] || last;
+    last = label;
+    if (i === 0) return;
+    const size = 9;
+    let text = label;
+    while (text.length > 4 && cursor.font.widthOfTextAtSize(text, size) > PAGE_SIZE[0] - MARGIN * 2 - 90) text = text.slice(0, -2) + "…";
+    page.drawText(text, { x: MARGIN, y: PAGE_SIZE[1] - 30, size, font: cursor.font, color: MUTED });
+    const brand = "Star Chart 13";
+    page.drawText(brand, { x: PAGE_SIZE[0] - MARGIN - cursor.boldFont.widthOfTextAtSize(brand, size), y: PAGE_SIZE[1] - 30, size, font: cursor.boldFont, color: MUTED });
+    page.drawLine({ start: { x: MARGIN, y: PAGE_SIZE[1] - 38 }, end: { x: PAGE_SIZE[0] - MARGIN, y: PAGE_SIZE[1] - 38 }, thickness: 0.6, color: RULE_LIGHT });
+    const foot = `Page ${i + 1} of ${pages.length}`;
+    page.drawText(foot, { x: PAGE_SIZE[0] - MARGIN - cursor.font.widthOfTextAtSize(foot, size), y: 16, size, font: cursor.font, color: MUTED });
+  });
+}
+
+/* One-page table of contents after the cover; every row is a tap target that
+   jumps to that section. */
+function drawTableOfContents(doc, cursor, page) {
+  const entries = cursor.toc || [];
+  const titleSize = 22;
+  let y = PAGE_SIZE[1] - TOP_MARGIN - 6;
+  page.drawText("Contents", { x: MARGIN, y, size: titleSize, font: cursor.boldFont, color: readable(ACCENT) });
+  y -= 12;
+  page.drawLine({ start: { x: MARGIN, y }, end: { x: MARGIN + 46, y }, thickness: 2, color: MAGENTA });
+  y -= 26;
+  const avail = y - MARGIN;
+  const rowH = Math.min(24, Math.floor(avail / Math.max(entries.length, 1)));
+  const size = Math.min(13.5, rowH - 7);
+  entries.forEach((e, i) => {
+    const num = String(e.pageIndex + 1);
+    const label = e.kicker ? `${e.kicker.replace("SECTION ", "")}. ${e.title}` : e.title;
+    if (i % 2 === 1) page.drawRectangle({ x: MARGIN - 4, y: y - 6, width: PAGE_SIZE[0] - MARGIN * 2 + 8, height: rowH, color: CARD_BG });
+    page.drawText(label, { x: MARGIN, y, size, font: e.kicker ? cursor.font : cursor.boldFont, color: INK });
+    page.drawText(num, { x: PAGE_SIZE[0] - MARGIN - cursor.font.widthOfTextAtSize(num, size), y, size, font: cursor.font, color: HIGHLIGHT });
+    const link = doc.context.obj({
+      Type: "Annot",
+      Subtype: "Link",
+      Rect: [MARGIN - 4, y - 6, PAGE_SIZE[0] - MARGIN + 4, y - 6 + rowH],
+      Border: [0, 0, 0],
+      Dest: [e.page.ref, PDFName.of("XYZ"), PDFNull, Math.min(e.y, PAGE_SIZE[1]), PDFNull],
+    });
+    page.node.addAnnot(doc.context.register(link));
+    y -= rowH;
+  });
 }
 
 function drawPageNumbers(doc, font) {
