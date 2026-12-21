@@ -209,10 +209,6 @@ class Cursor {
     this.newPage();
   }
   newPage() {
-    if (this.cardEdgeTop) {
-      this.page.drawRectangle({ x: MARGIN, y: MARGIN, width: 3, height: this.cardEdgeTop - MARGIN, color: MAGENTA });
-      this.cardEdgeTop = PAGE_SIZE[1] - MARGIN + 4;
-    }
     this.page = this.doc.addPage(PAGE_SIZE);
     this.y = PAGE_SIZE[1] - MARGIN;
     this.drawPageBackground();
@@ -276,45 +272,70 @@ class Cursor {
      magenta edge, its title, fact line, text (and table, if any) inside, in
      a single full-width column. The card is measured first with a dry run;
      if it fits on a page but not in the space left, it starts on a new page,
-     so a section is never split. A section taller than a whole page carries
-     on onto the next page with the card edge continuing. */
+     so a short section is never split. A long section may start in a large
+     free space and continue on the next page, with its panel painted on
+     every page it covers. */
   card(draw) {
-    const pad = 12;
-    const between = 14;
+    const pad = 14;
+    const between = 18;
     const full = PAGE_SIZE[1] - MARGIN * 2;
-    // dry run: measure the card without drawing anything
-    const saved = { page: this.page, y: this.y };
-    const noop = () => {};
-    this.page = { drawText: noop, drawRectangle: noop, drawLine: noop, drawSvgPath: noop, drawImage: noop };
-    this.y = 1e6;
-    this.inset = pad;
-    draw();
-    const contentH = 1e6 - this.y;
-    this.page = saved.page;
-    this.y = saved.y;
-    // the last paragraph already leaves a 13pt gap, so the bottom padding is smaller
-    const h = contentH + pad * 2 - 12;
-    const atTop = PAGE_SIZE[1] - MARGIN - this.y < 1;
-    // a card that fits on a page never splits; one taller than a page starts on a fresh page
-    if ((h <= full && this.y - h < MARGIN) || (h > full && !atTop)) this.newPage();
-    const top = this.y + 4;
-    if (h <= full) {
-      this.page.drawRectangle({ x: MARGIN, y: top - h, width: PAGE_SIZE[0] - MARGIN * 2, height: h, color: CARD_BG });
-      this.page.drawRectangle({ x: MARGIN, y: top - h, width: 3, height: h, color: MAGENTA });
-      this.y -= pad;
+    const pageTop = PAGE_SIZE[1] - MARGIN;
+    const noopPage = { drawText: () => {}, drawRectangle: () => {}, drawLine: () => {}, drawSvgPath: () => {}, drawImage: () => {} };
+    // Dry run from a given start y, with real page breaks simulated, to find
+    // where the card ends and how many pages it covers -- nothing is drawn.
+    const simulate = (startY) => {
+      const saved = { page: this.page, y: this.y, newPage: this.newPage };
+      let pages = 0;
+      this.page = noopPage;
+      this.newPage = () => {
+        pages++;
+        this.y = pageTop;
+      };
+      this.inset = pad;
+      this.y = startY - pad;
       draw();
-      this.y = top - h;
-    } else {
-      // too tall for one page: no panel fill, just the card edge on each page it covers
-      this.cardEdgeTop = top;
-      this.y -= pad;
-      draw();
-      this.y += 12;
-      this.page.drawRectangle({ x: MARGIN, y: this.y, width: 3, height: this.cardEdgeTop - this.y, color: MAGENTA });
-      this.cardEdgeTop = null;
+      const endY = this.y;
+      this.page = saved.page;
+      this.y = saved.y;
+      this.newPage = saved.newPage;
+      return { pages, endY };
+    };
+    // Height of the card if it had unlimited room (no page breaks).
+    const unbroken = simulate(1e6);
+    const h = 1e6 - unbroken.endY + 16;
+    const atTop = pageTop - this.y < 1;
+    const room = this.y - MARGIN;
+    if (h > room) {
+      // Doesn't fit in the space left. A short section moves to the next page
+      // whole; a long one starts right here (when a good part of the page is
+      // free) and continues on the next page, instead of leaving a big gap.
+      const splitHere = !atTop && h > full * 0.45 && room > full * 0.4;
+      if (!splitHere && !atTop) this.newPage();
     }
+    const start = this.y;
+    const run = simulate(start);
+    const fillTop = start + 4;
+    const lastBottom = run.endY - pad + 16;
+    const paint = (top, bottom) => {
+      this.page.drawRectangle({ x: MARGIN, y: bottom, width: PAGE_SIZE[0] - MARGIN * 2, height: top - bottom, color: CARD_BG });
+      this.page.drawRectangle({ x: MARGIN, y: bottom, width: 3, height: top - bottom, color: MAGENTA });
+    };
+    // Each page the card covers gets its panel painted first (before the
+    // text), so the box looks the same whether or not it continues.
+    paint(fillTop, run.pages ? MARGIN - 8 : lastBottom);
+    let remaining = run.pages;
+    const realNewPage = this.newPage;
+    this.newPage = () => {
+      realNewPage.call(this);
+      remaining--;
+      paint(pageTop + 10, remaining > 0 ? MARGIN - 8 : lastBottom);
+    };
+    this.inset = pad;
+    this.y = start - pad;
+    draw();
+    this.newPage = realNewPage;
     this.inset = 0;
-    this.y -= between;
+    this.y = lastBottom - between;
   }
   ensureSpace(height) {
     if (this.y - height >= MARGIN) return;
@@ -355,6 +376,7 @@ class Cursor {
     const maxWidth = this.width;
     const spaceWidth = this.font.widthOfTextAtSize(" ", size);
     const tokens = tokenizeRich(text);
+    const lines = [];
     let line = [];
     let lineWidth = 0;
     for (const tok of tokens) {
@@ -362,7 +384,7 @@ class Cursor {
       const w = f.widthOfTextAtSize(tok.word, size);
       const addWidth = (line.length ? spaceWidth : 0) + w;
       if (lineWidth + addWidth > maxWidth && line.length) {
-        this.drawLine(line, size, lineHeight);
+        lines.push(line);
         line = [tok];
         lineWidth = w;
       } else {
@@ -370,7 +392,17 @@ class Cursor {
         lineWidth += addWidth;
       }
     }
-    if (line.length) this.drawLine(line, size, lineHeight);
+    if (line.length) lines.push(line);
+    // No lonely lines: a paragraph of 4 lines or fewer stays together, and a
+    // longer one never leaves just 1-2 lines at the bottom or top of a page.
+    const n = lines.length;
+    if (n <= 4) this.ensureSpace(n * lineHeight);
+    else this.ensureSpace(2 * lineHeight);
+    lines.forEach((l, i) => {
+      const left = n - i;
+      if (n > 4 && left === 3 && this.y - 3 * lineHeight < MARGIN) this.newPage();
+      this.drawLine(l, size, lineHeight);
+    });
     this.y -= 13;
   }
   /* AI-written sections come back as one string with blank lines between paragraphs
@@ -726,10 +758,11 @@ export async function buildReadingPdf(payload, interpretation) {
   cursor.sectionBreak();
   cursor.card(() => {
     cursor.heading("Your True-Sky Chart at a Glance", 18, { kicker: "SECTION 1" });
-    cursor.sectionText(sections.chartGlance);
+    // fact line first, like the planet sections, so it never ends up alone on a page
     if (facts.hasStelliums) {
       cursor.boldDataLine(`Stelliums detected: ${describeStelliums(facts.stelliums)}`);
     }
+    cursor.sectionText(sections.chartGlance);
   });
 
   cursor.card(() => {
@@ -1090,12 +1123,12 @@ function buildPointColorByName(payload) {
    degree, house, Rx). The tropical comparison is left for the 12 vs 13
    section later in the reading. Always starts on its own page. */
 function drawPlacementsTable(cursor, payload) {
-  const size = 16;
+  const size = 15;
   const points = payload.points || [];
   cursor.newPage();
   cursor.heading("Your Planets", 20);
   const widths = [146, 100, 42, 42, 18];
-  cursor.row(["Point", "Sign", "Deg", "House", ""], widths, { bold: true, size: 13 });
+  cursor.row(["Point", "Sign", "Deg", "House", ""], widths, { bold: true, size: 14 });
   points.forEach((p, i) => {
     cursor.coloredRow(
       [
@@ -1134,12 +1167,13 @@ function drawAspectsTable(cursor, payload) {
   cursor.heading("Your Aspects", 20);
   const colorByName = buildPointColorByName(payload);
   const widths = [118, 80, 120, 30];
-  const header = () => cursor.row(["Point 1", "Aspect", "Point 2", "Orb"], widths, { bold: true, size: 12 });
+  const header = () => cursor.row(["Point 1", "Aspect", "Point 2", "Orb"], widths, { bold: true, size: 13 });
   header();
   (payload.aspects || []).forEach((a, i) => {
     // when the list continues onto a new page, repeat the column labels there
     if (cursor.y - (size + 10) < MARGIN) {
       cursor.newPage();
+      cursor.heading("Your Aspects \u2013 continued", 16);
       header();
     }
     cursor.coloredRow(
@@ -1157,20 +1191,21 @@ function drawAspectsTable(cursor, payload) {
 
 function drawTropicalComparisonTable(cursor, payload) {
   cursor.spacer(6);
-  const widths = [104, 86, 88, 46];
+  const widths = [102, 84, 88, 46];
   cursor.ensureSpace(((payload.tropicalComparison || []).length + 1) * 23);
-  cursor.row(["Point", "Tropical", "True Sky", "Changed"], widths, { bold: true, size: 11 });
+  cursor.row(["Point", "Tropical", "True Sky", "Changed"], widths, { bold: true, size: 12.5 });
   (payload.tropicalComparison || []).forEach((c, i) => {
     cursor.row(
       [c.point, `${c.tropicalSign} ${Math.floor(c.tropicalDegree)}°`, `${c.trueSkyConstellation} ${Math.floor(c.trueSkyDegree)}°`, c.changedSign ? "Yes" : ""],
       widths,
-      { band: i % 2 === 1, size: 12 }
+      { band: i % 2 === 1, size: 12.5 }
     );
   });
 }
 
 function drawDisclaimer(cursor) {
-  cursor.spacer(20);
+  cursor.spacer(6);
+  cursor.ensureSpace(150); // keep the title and its short paragraph on one page
   cursor.heading("Framework & Disclaimer", 17);
   cursor.paragraph(
     "Star Chart 13 calculates placements against the real astronomical positions of the 13 constellations " +
