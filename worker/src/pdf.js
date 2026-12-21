@@ -320,7 +320,7 @@ class Cursor {
     if (this.y - height >= MARGIN) return;
     this.newPage();
   }
-  heading(text, size = 14, opts = {}) {
+  heading(text, size = 18, opts = {}) {
     this.ensureSpace(size * 2 + 60);
     if (opts.kicker) {
       this.page.drawText(opts.kicker, { x: this.x, y: this.y, size: 10, font: this.boldFont, color: MUTED });
@@ -351,7 +351,7 @@ class Cursor {
      in gold/bold as scan anchors, instead of every paragraph being one
      uniform wall of same-weight text. Default size/lineHeight bumped (10.5/16
      -> 11.5/17) for comfortable mobile reading without constant zooming. */
-  paragraph(text, size = 14, lineHeight = 21.5) {
+  paragraph(text, size = 15.5, lineHeight = 22) {
     const maxWidth = this.width;
     const spaceWidth = this.font.widthOfTextAtSize(" ", size);
     const tokens = tokenizeRich(text);
@@ -397,7 +397,7 @@ class Cursor {
      quick-reference island above the prose rather than part of it -- the
      per-planet sign/degree/house/aspect line, the stellium callout, and
      house-occupant lines all use this instead of a plain paragraph. */
-  boldDataLine(text, size = 13, lineHeight = 18) {
+  boldDataLine(text, size = 14, lineHeight = 19) {
     const indent = 14;
     const maxWidth = this.width - indent;
     const words = String(text || "").split(/\s+/).filter(Boolean);
@@ -725,7 +725,7 @@ export async function buildReadingPdf(payload, interpretation) {
 
   cursor.sectionBreak();
   cursor.card(() => {
-    cursor.heading("Your True-Sky Chart at a Glance", 20, { kicker: "SECTION 1" });
+    cursor.heading("Your True-Sky Chart at a Glance", 18, { kicker: "SECTION 1" });
     cursor.sectionText(sections.chartGlance);
     if (facts.hasStelliums) {
       cursor.boldDataLine(`Stelliums detected: ${describeStelliums(facts.stelliums)}`);
@@ -733,12 +733,12 @@ export async function buildReadingPdf(payload, interpretation) {
   });
 
   cursor.card(() => {
-    cursor.heading("Ophiuchus: The Hidden Thirteenth Sign", 20, { kicker: "SECTION 2" });
+    cursor.heading("Ophiuchus: The Hidden Thirteenth Sign", 18, { kicker: "SECTION 2" });
     cursor.sectionText(sections.ophiuchusSection);
   });
 
   cursor.card(() => {
-    cursor.heading("The 13th House", 20, { kicker: "SECTION 3" });
+    cursor.heading("The 13th House", 18, { kicker: "SECTION 3" });
     cursor.boldDataLine(`Occupants: ${describeOccupants(facts.house13Occupants)}`);
     cursor.sectionText(sections.house13Section);
 
@@ -748,121 +748,121 @@ export async function buildReadingPdf(payload, interpretation) {
   });
 
   cursor.card(() => {
-    cursor.heading("Sun", 19, { kicker: "SECTION 4" });
+    cursor.heading("Sun", 18, { kicker: "SECTION 4" });
     drawPointDataLine(cursor, payload, "Sun", "Sun");
     cursor.sectionText(sections.sunSection);
   });
 
   cursor.card(() => {
-    cursor.heading("Ascendant", 19, { kicker: "SECTION 5" });
+    cursor.heading("Ascendant", 18, { kicker: "SECTION 5" });
     drawPointDataLine(cursor, payload, "Ascendant", "Ascendant");
     cursor.sectionText(sections.ascendantSection);
   });
 
   cursor.card(() => {
-    cursor.heading("Moon", 19, { kicker: "SECTION 6" });
+    cursor.heading("Moon", 18, { kicker: "SECTION 6" });
     drawPointDataLine(cursor, payload, "Moon", "Moon");
     cursor.sectionText(sections.moonSection);
   });
 
   cursor.card(() => {
-    cursor.heading("Mercury", 19, { kicker: "SECTION 7" });
+    cursor.heading("Mercury", 18, { kicker: "SECTION 7" });
     drawPointDataLine(cursor, payload, "Mercury", "Mercury");
     cursor.sectionText(sections.mercurySection);
   });
 
   cursor.card(() => {
-    cursor.heading("Venus", 19, { kicker: "SECTION 8" });
+    cursor.heading("Venus", 18, { kicker: "SECTION 8" });
     drawPointDataLine(cursor, payload, "Venus", "Venus");
     cursor.sectionText(sections.venusSection);
   });
 
   cursor.card(() => {
-    cursor.heading("Mars", 19, { kicker: "SECTION 9" });
+    cursor.heading("Mars", 18, { kicker: "SECTION 9" });
     drawPointDataLine(cursor, payload, "Mars", "Mars");
     cursor.sectionText(sections.marsSection);
   });
 
   cursor.card(() => {
-    cursor.heading("Jupiter", 19, { kicker: "SECTION 10" });
+    cursor.heading("Jupiter", 18, { kicker: "SECTION 10" });
     drawPointDataLine(cursor, payload, "Jupiter", "Jupiter");
     cursor.sectionText(sections.jupiterSection);
   });
 
   cursor.card(() => {
-    cursor.heading("Saturn", 19, { kicker: "SECTION 11" });
+    cursor.heading("Saturn", 18, { kicker: "SECTION 11" });
     drawPointDataLine(cursor, payload, "Saturn", "Saturn");
     cursor.sectionText(sections.saturnSection);
   });
 
   cursor.card(() => {
-    cursor.heading("North Node", 19, { kicker: "SECTION 12" });
+    cursor.heading("North Node", 18, { kicker: "SECTION 12" });
     drawPointDataLine(cursor, payload, "NorthNode", "North Node");
     cursor.sectionText(sections.northNodeSection);
   });
 
   cursor.card(() => {
-    cursor.heading("South Node", 19, { kicker: "SECTION 13" });
+    cursor.heading("South Node", 18, { kicker: "SECTION 13" });
     drawPointDataLine(cursor, payload, "SouthNode", "South Node");
     cursor.sectionText(sections.southNodeSection);
   });
 
   cursor.card(() => {
-    cursor.heading("Midheaven", 19, { kicker: "SECTION 14" });
+    cursor.heading("Midheaven", 18, { kicker: "SECTION 14" });
     drawPointDataLine(cursor, payload, "MC", "Midheaven");
     cursor.sectionText(sections.midheavenSection);
   });
 
   cursor.card(() => {
-    cursor.heading("Uranus", 19, { kicker: "SECTION 15" });
+    cursor.heading("Uranus", 18, { kicker: "SECTION 15" });
     drawPointDataLine(cursor, payload, "Uranus", "Uranus");
     cursor.sectionText(sections.uranusSection);
   });
 
   cursor.card(() => {
-    cursor.heading("Neptune", 19, { kicker: "SECTION 16" });
+    cursor.heading("Neptune", 18, { kicker: "SECTION 16" });
     drawPointDataLine(cursor, payload, "Neptune", "Neptune");
     cursor.sectionText(sections.neptuneSection);
   });
 
   cursor.card(() => {
-    cursor.heading("Pluto", 19, { kicker: "SECTION 17" });
+    cursor.heading("Pluto", 18, { kicker: "SECTION 17" });
     drawPointDataLine(cursor, payload, "Pluto", "Pluto");
     cursor.sectionText(sections.plutoSection);
   });
 
   cursor.card(() => {
-    cursor.heading("Chiron", 19, { kicker: "SECTION 18" });
+    cursor.heading("Chiron", 18, { kicker: "SECTION 18" });
     drawPointDataLine(cursor, payload, "Chiron", "Chiron");
     cursor.sectionText(sections.chironSection);
   });
 
   cursor.card(() => {
-    cursor.heading("Lilith and Eve Axis", 19, { kicker: "SECTION 19" });
+    cursor.heading("Lilith and Eve Axis", 18, { kicker: "SECTION 19" });
     cursor.sectionText(sections.lilithEveAxis);
   });
 
   cursor.card(() => {
-    cursor.heading("All 13 Houses", 19, { kicker: "SECTION 20" });
+    cursor.heading("All 13 Houses", 18, { kicker: "SECTION 20" });
     drawAllHousesTable(cursor, facts);
     cursor.spacer(16);
     cursor.sectionText(sections.allHousesNarrative);
   });
 
   cursor.card(() => {
-    cursor.heading("Major Aspect Patterns", 19, { kicker: "SECTION 21" });
+    cursor.heading("Major Aspect Patterns", 18, { kicker: "SECTION 21" });
     cursor.sectionText(sections.aspectPatterns);
   });
 
   cursor.card(() => {
-    cursor.heading("Tropical vs. True Sky", 19, { kicker: "SECTION 22" });
+    cursor.heading("Tropical vs. True Sky", 18, { kicker: "SECTION 22" });
     drawTropicalComparisonTable(cursor, payload);
     cursor.spacer(16);
     cursor.sectionText(sections.tropicalDifferential);
   });
 
   cursor.card(() => {
-    cursor.heading("Integrated Synthesis", 19, { kicker: "SECTION 23" });
+    cursor.heading("Integrated Synthesis", 18, { kicker: "SECTION 23" });
     cursor.sectionText(sections.integratedSynthesis);
   });
 
@@ -1001,7 +1001,7 @@ function drawCoverInfoBox(cursor, payload) {
   page.drawText(`Generated: ${new Date().toISOString().slice(0, 10)}`, { x: MARGIN, y: cursor.y, size: 9, font: cursor.font, color: MUTED });
 }
 
-const LOGO_BADGE_SIZE = 150;
+const LOGO_BADGE_SIZE = 110;
 
 /* Embeds the Star Chart 13 badge logo once per document (not once per page --
    it only ever appears on the cover), returning null instead of throwing if
@@ -1094,8 +1094,8 @@ function drawPlacementsTable(cursor, payload) {
   const points = payload.points || [];
   cursor.newPage();
   cursor.heading("Your Planets", 20);
-  const widths = [150, 104, 36, 36, 22];
-  cursor.row(["Point", "Sign", "Deg", "Hse", ""], widths, { bold: true, size: 13 });
+  const widths = [146, 100, 42, 42, 18];
+  cursor.row(["Point", "Sign", "Deg", "House", ""], widths, { bold: true, size: 13 });
   points.forEach((p, i) => {
     cursor.coloredRow(
       [
