@@ -4,8 +4,8 @@ import { SANS_REGULAR_TTF_BASE64, SANS_BOLD_TTF_BASE64 } from "./fonts.js";
 import { deriveChartFacts, describeOccupants, describeStelliums } from "./facts.js";
 import { LOGO_BADGE_PNG_BASE64 } from "./logo.js";
 
-const PAGE_SIZE = [612, 792]; // US Letter
-const MARGIN = 54; // 3/4-inch margins: comfortable for print, more room for larger type on a phone
+const PAGE_SIZE = [420, 720]; // narrow, phone-shaped page: the same type reads ~1.5x larger on a phone screen
+const MARGIN = 36; // 3/4-inch margins: comfortable for print, more room for larger type on a phone
 // Dark purple page, not white-with-black-text -- matches the live site's own
 // cosmic dark theme (body background #070B14, violet/magenta gradient accents)
 // instead of reading like a plain printout.
@@ -279,8 +279,8 @@ class Cursor {
      so a section is never split. A section taller than a whole page carries
      on onto the next page with the card edge continuing. */
   card(draw) {
-    const pad = 16;
-    const between = 18;
+    const pad = 12;
+    const between = 14;
     const full = PAGE_SIZE[1] - MARGIN * 2;
     // dry run: measure the card without drawing anything
     const saved = { page: this.page, y: this.y };
@@ -377,7 +377,7 @@ class Cursor {
      (the prompt asks for that). paragraph() alone would collapse those -- it only
      wraps on word boundaries -- so this splits on blank lines first and renders each
      paragraph separately, with its own trailing gap, instead of one dense block. */
-  sectionText(text, size = 14, lineHeight = 21.5) {
+  sectionText(text, size = 15.5, lineHeight = 22) {
     if (this.columnText) {
       this.sectionColumns(text, size, lineHeight);
       return;
@@ -420,14 +420,24 @@ class Cursor {
     if (line) lines.push(line);
     if (!lines.length) return;
 
-    this.ensureSpace(lines.length * lineHeight + 8);
-    const barTop = this.y + 3;
-    lines.forEach((l) => {
+    // Keep short lines together; a long list (e.g. stelliums) may continue on
+    // the next page instead of leaving a big empty gap at the bottom of this one.
+    this.ensureSpace(Math.min(lines.length, 3) * lineHeight + 8);
+    let barTop = this.y + 3;
+    const drawBar = () => {
+      const barBottom = this.y + lineHeight - 3;
+      this.page.drawRectangle({ x: this.x, y: barBottom, width: 2.5, height: barTop - barBottom, color: MAGENTA });
+    };
+    lines.forEach((l, i) => {
+      if (i && this.y < MARGIN) {
+        drawBar();
+        this.newPage();
+        barTop = this.y + 3;
+      }
       this.page.drawText(l, { x: this.x + indent, y: this.y, size, font: this.boldFont, color: HIGHLIGHT });
       this.y -= lineHeight;
     });
-    const barBottom = this.y + lineHeight - 3;
-    this.page.drawRectangle({ x: this.x, y: barBottom, width: 2.5, height: barTop - barBottom, color: MAGENTA });
+    drawBar();
     this.y -= 8;
   }
   /* Draws one wrapped line as a sequence of words rather than a single
@@ -1080,12 +1090,12 @@ function buildPointColorByName(payload) {
    degree, house, Rx). The tropical comparison is left for the 12 vs 13
    section later in the reading. Always starts on its own page. */
 function drawPlacementsTable(cursor, payload) {
-  const size = 19;
+  const size = 16;
   const points = payload.points || [];
   cursor.newPage();
   cursor.heading("Your Planets", 20);
-  const widths = [200, 160, 60, 60, 24];
-  cursor.row(["Point", "Sign", "Deg", "House", ""], widths, { bold: true, size: 15 });
+  const widths = [150, 104, 36, 36, 22];
+  cursor.row(["Point", "Sign", "Deg", "Hse", ""], widths, { bold: true, size: 13 });
   points.forEach((p, i) => {
     cursor.coloredRow(
       [
@@ -1103,7 +1113,7 @@ function drawPlacementsTable(cursor, payload) {
 
 function drawAllHousesTable(cursor, facts) {
   cursor.spacer(6);
-  const widths = [60, cursor.width - 60];
+  const widths = [50, cursor.width - 50];
   // Keep the 13-row table together when it can fit on a page.
   cursor.ensureSpace(14 * 24 + 40);
   cursor.row(["House", "Occupants"], widths, { bold: true, size: 13.5 });
@@ -1118,13 +1128,13 @@ function drawAllHousesTable(cursor, facts) {
    trine, etc.) -- not a plain monochrome table. */
 function drawAspectsTable(cursor, payload) {
   // Same full-width, color-coded table style as the Placements Reference above.
-  const size = 15;
+  const size = 13;
   cursor.spacer(14);
   cursor.ensureSpace(20 + 30 + 4 * (size + 10));
   cursor.heading("Your Aspects", 20);
   const colorByName = buildPointColorByName(payload);
-  const widths = [170, 130, 160, 44];
-  const header = () => cursor.row(["Point 1", "Aspect", "Point 2", "Orb"], widths, { bold: true, size: 14 });
+  const widths = [118, 80, 120, 30];
+  const header = () => cursor.row(["Point 1", "Aspect", "Point 2", "Orb"], widths, { bold: true, size: 12 });
   header();
   (payload.aspects || []).forEach((a, i) => {
     // when the list continues onto a new page, repeat the column labels there
@@ -1147,14 +1157,14 @@ function drawAspectsTable(cursor, payload) {
 
 function drawTropicalComparisonTable(cursor, payload) {
   cursor.spacer(6);
-  const widths = [124, 140, 140, 66];
+  const widths = [104, 86, 88, 46];
   cursor.ensureSpace(((payload.tropicalComparison || []).length + 1) * 23);
-  cursor.row(["Point", "Tropical", "True Sky", "Changed"], widths, { bold: true, size: 13.5 });
+  cursor.row(["Point", "Tropical", "True Sky", "Changed"], widths, { bold: true, size: 11 });
   (payload.tropicalComparison || []).forEach((c, i) => {
     cursor.row(
       [c.point, `${c.tropicalSign} ${Math.floor(c.tropicalDegree)}°`, `${c.trueSkyConstellation} ${Math.floor(c.trueSkyDegree)}°`, c.changedSign ? "Yes" : ""],
       widths,
-      { band: i % 2 === 1 }
+      { band: i % 2 === 1, size: 12 }
     );
   });
 }
