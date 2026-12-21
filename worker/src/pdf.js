@@ -286,8 +286,11 @@ class Cursor {
     const simulate = (startY) => {
       const saved = { page: this.page, y: this.y, newPage: this.newPage };
       let pages = 0;
-      this.page = noopPage;
+      let draws = 0;
+      let firstPageDraws = -1;
+      this.page = { ...noopPage, drawText: () => draws++ };
       this.newPage = () => {
+        if (pages === 0) firstPageDraws = draws;
         pages++;
         this.y = pageTop;
       };
@@ -298,7 +301,7 @@ class Cursor {
       this.page = saved.page;
       this.y = saved.y;
       this.newPage = saved.newPage;
-      return { pages, endY };
+      return { pages, endY, firstPageDraws };
     };
     // Height of the card if it had unlimited room (no page breaks).
     const unbroken = simulate(1e6);
@@ -307,12 +310,17 @@ class Cursor {
     const room = this.y - MARGIN;
     if (h > room) {
       // Doesn't fit in the space left. A short section moves to the next page
-      // whole; a long one starts right here (when a good part of the page is
-      // free) and continues on the next page, instead of leaving a big gap.
-      // ...but only if a real chunk (3+ lines) continues on the next page, so
-      // the last sentence or two of a section never jumps over on its own.
-      const carried = h - room;
-      const splitHere = !atTop && h > full * 0.3 && room > full * 0.3 && (carried >= 3 * 22 || h > full);
+      // whole. A longer one starts right here when a fair part of the page is
+      // free and continues on the next page, so pages fill evenly -- unless
+      // that would leave only a line or two of it alone on the next page.
+      let splitHere = !atTop && h > full * 0.25 && room > full * 0.25;
+      if (splitHere && h <= full) {
+        const trial = simulate(this.y);
+        const tail = pageTop - trial.endY;
+        if (trial.pages > 0 && tail < 3 * 22 + 13) splitHere = false;
+      }
+      // never paint an empty box: the title must actually start on this page
+      if (splitHere && simulate(this.y).firstPageDraws === 0) splitHere = false;
       if (!splitHere && !atTop) this.newPage();
     }
     const start = this.y;
@@ -345,7 +353,8 @@ class Cursor {
     this.newPage();
   }
   heading(text, size = 18, opts = {}) {
-    this.ensureSpace(size * 2 + 60);
+    // a title never sits at the bottom of a page without some content under it
+    this.ensureSpace(size * 2 + 60 + 66);
     if (opts.kicker) {
       this.page.drawText(opts.kicker, { x: this.x, y: this.y, size: 10, font: this.boldFont, color: MUTED });
       // leave room for the heading's capital letters under the small label
@@ -457,7 +466,8 @@ class Cursor {
 
     // Keep short lines together; a long list (e.g. stelliums) may continue on
     // the next page instead of leaving a big empty gap at the bottom of this one.
-    this.ensureSpace(Math.min(lines.length, 3) * lineHeight + 8);
+    // a short fact line stays with the first lines of text under it
+    this.ensureSpace(lines.length <= 6 ? lines.length * lineHeight + 8 + 3 * 22 : 3 * lineHeight + 8);
     let barTop = this.y + 3;
     const drawBar = () => {
       const barBottom = this.y + lineHeight - 3;
@@ -759,6 +769,8 @@ export async function buildReadingPdf(payload, interpretation) {
   drawAspectsTable(cursor, payload);
 
   cursor.sectionBreak();
+  // the written reading starts on a fresh page, after the tables
+  if (PAGE_SIZE[1] - MARGIN - cursor.y > 1) cursor.newPage();
   cursor.card(() => {
     cursor.heading("Your True-Sky Chart at a Glance", 18, { kicker: "SECTION 1" });
     // fact line first, like the planet sections, so it never ends up alone on a page
@@ -1194,7 +1206,7 @@ function drawAspectsTable(cursor, payload) {
 
 function drawTropicalComparisonTable(cursor, payload) {
   cursor.spacer(6);
-  const widths = [100, 88, 88, 44];
+  const widths = [102, 88, 88, 42];
   // keep the header with at least a few rows; the rest may continue
   cursor.ensureSpace(5 * 23);
   cursor.row(["Point", "Tropical", "True Sky", "Changed"], widths, { bold: true, size: 12.5 });
@@ -1202,7 +1214,7 @@ function drawTropicalComparisonTable(cursor, payload) {
     cursor.row(
       [c.point, `${c.tropicalSign} ${Math.floor(c.tropicalDegree)}°`, `${c.trueSkyConstellation} ${Math.floor(c.trueSkyDegree)}°`, c.changedSign ? "Yes" : ""],
       widths,
-      { band: i % 2 === 1, size: 12.5 }
+      { band: i % 2 === 1, size: 13 }
     );
   });
 }
