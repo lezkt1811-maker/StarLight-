@@ -277,7 +277,7 @@ class Cursor {
      every page it covers. */
   card(draw) {
     const pad = 14;
-    const between = 18;
+    const between = 16;
     const full = PAGE_SIZE[1] - MARGIN * 2;
     const pageTop = PAGE_SIZE[1] - MARGIN;
     const noopPage = { drawText: () => {}, drawRectangle: () => {}, drawLine: () => {}, drawSvgPath: () => {}, drawImage: () => {} };
@@ -309,7 +309,10 @@ class Cursor {
       // Doesn't fit in the space left. A short section moves to the next page
       // whole; a long one starts right here (when a good part of the page is
       // free) and continues on the next page, instead of leaving a big gap.
-      const splitHere = !atTop && h > full * 0.45 && room > full * 0.4;
+      // ...but only if a real chunk (3+ lines) continues on the next page, so
+      // the last sentence or two of a section never jumps over on its own.
+      const carried = h - room;
+      const splitHere = !atTop && h > full * 0.3 && room > full * 0.3 && (carried >= 3 * 22 || h > full);
       if (!splitHere && !atTop) this.newPage();
     }
     const start = this.y;
@@ -1147,8 +1150,8 @@ function drawPlacementsTable(cursor, payload) {
 function drawAllHousesTable(cursor, facts) {
   cursor.spacer(6);
   const widths = [50, cursor.width - 50];
-  // Keep the 13-row table together when it can fit on a page.
-  cursor.ensureSpace(14 * 24 + 40);
+  // Start the table under its title (header + a few rows); the rest may continue.
+  cursor.ensureSpace(4 * 24 + 20);
   cursor.row(["House", "Occupants"], widths, { bold: true, size: 13.5 });
   for (let h = 1; h <= 13; h++) {
     cursor.wrappedRow(h, describeOccupants(facts.houseOccupants[h]), widths, { band: h % 2 === 0 });
@@ -1191,8 +1194,9 @@ function drawAspectsTable(cursor, payload) {
 
 function drawTropicalComparisonTable(cursor, payload) {
   cursor.spacer(6);
-  const widths = [102, 84, 88, 46];
-  cursor.ensureSpace(((payload.tropicalComparison || []).length + 1) * 23);
+  const widths = [100, 88, 88, 44];
+  // keep the header with at least a few rows; the rest may continue
+  cursor.ensureSpace(5 * 23);
   cursor.row(["Point", "Tropical", "True Sky", "Changed"], widths, { bold: true, size: 12.5 });
   (payload.tropicalComparison || []).forEach((c, i) => {
     cursor.row(
