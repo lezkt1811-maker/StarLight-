@@ -319,6 +319,16 @@ h1.sc13-hero-title span{ color:#78FAFF; }
 #btnCalcDraw{white-space:nowrap !important;min-height:58px !important;font-size:clamp(15px,5vw,21px) !important;padding-left:14px !important;padding-right:14px !important;}
 .sc13-form-extras{margin-top:14px;}
 body.sc13-nochart #resurrection, body.sc13-nochart .wheel-card, body.sc13-nochart #eclipticCard{display:none !important;}
+@media (max-width:520px){
+#out table td{font-size:12.5px !important;padding:2px 4px 2px 0 !important;}
+#out table td:nth-child(3),#out table td:nth-child(5){font-size:13.5px !important;}
+#out table td:nth-child(4){font-size:17px !important;padding-right:3px !important;}
+#out table td:nth-child(2),#out table td:nth-child(6){white-space:normal !important;overflow-wrap:anywhere;}
+#out table tr:first-child td{font-size:11px !important;}
+#out table tr:first-child td:last-child{font-size:0 !important;}
+#out table tr:first-child td:last-child::after{content:"Rx";font-size:11px;}
+#out table td:last-child{padding-right:0 !important;}
+}
 .sc13-timerow{display:grid;grid-template-columns:minmax(0,1fr) 68px 68px;gap:8px;align-items:stretch;}
 .sc13-timerow input{min-width:0 !important;}
 .sc13-timerow .sc13-ampm{width:100%;min-width:0;padding:0;}
