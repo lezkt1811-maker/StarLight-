@@ -19,6 +19,9 @@ id = "a6cc1b69004d4c0c86599630a9546f95"
 ALLOWED_ORIGIN = "https://starchart13.com,https://lezkt1811-maker.github.io"
 FROM_EMAIL = "Star Chart 13 <readings@starchart13.com>"
 CONTACT_EMAIL = "katythomas96@yahoo.com"
+SITE_URL = "https://starchart13.com"
+# Stripe price for the $25 full reading (the same price the Payment Link uses).
+FULL_READING_PRICE_ID = "price_1UHYMWQ1tFBd6R1zXlNm1loj"
 CLAUDE_MODEL = "claude-sonnet-5-5"
 
 # Stripe Payment Link id (not secret) that sells readings: the $25 full reading. Other

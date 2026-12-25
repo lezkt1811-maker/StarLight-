@@ -127,7 +127,48 @@ async function handlePrepare(request, env) {
 
   const orderId = crypto.randomUUID();
   await createOrder(env, orderId, payload);
-  return new Response(JSON.stringify({ orderId }), { status: 200, headers });
+  const checkoutUrl = await createCheckoutSession(env, orderId, payload);
+  return new Response(JSON.stringify({ orderId, checkoutUrl }), { status: 200, headers });
+}
+
+/* Builds a Stripe Checkout page for the $25 reading that has a "back" link to
+   starchart13.com (a Payment Link's page has none, so a hesitating customer just
+   closes the tab). The webhook handles it exactly like a Payment Link checkout:
+   same price, same client_reference_id, same success page. Returns null on any
+   problem (no secret key, Stripe error, other products) so the browser falls back
+   to the Payment Link, and a sale is never blocked by this. */
+async function createCheckoutSession(env, orderId, payload) {
+  if (!env.STRIPE_SECRET_KEY || !env.FULL_READING_PRICE_ID) return null;
+  if (payload.schema !== "starchart13-detailed-reading") return null;
+  const site = env.SITE_URL || "https://starchart13.com";
+  const body = new URLSearchParams({
+    mode: "payment",
+    "line_items[0][price]": env.FULL_READING_PRICE_ID,
+    "line_items[0][quantity]": "1",
+    client_reference_id: orderId,
+    success_url: site + "/reading-success.html?session_id={CHECKOUT_SESSION_ID}",
+    cancel_url: site + "/",
+    allow_promotion_codes: "true",
+  });
+  try {
+    const resp = await fetchWithTimeout("https://api.stripe.com/v1/checkout/sessions", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + env.STRIPE_SECRET_KEY,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body,
+    }, 10000);
+    if (!resp.ok) {
+      console.error("Stripe Checkout Session create failed", resp.status, await resp.text());
+      return null;
+    }
+    const session = await resp.json();
+    return session.url || null;
+  } catch (e) {
+    console.error("Stripe Checkout Session create error", e && e.message);
+    return null;
+  }
 }
 
 /* Admin-only counterpart to the real $25/$7 purchase flow, for making a customer whole
