@@ -1,3 +1,4 @@
+import { countEvent, readStats } from "./stats.js";
 import { buildReadingPdf, buildMiniReadingPdf } from "./pdf.js";
 import { generateInterpretation, generateMiniInterpretation } from "./interpret.js";
 import { sendReadingEmail, sendHoldingEmail, notifyOwner } from "./email.js";
@@ -67,6 +68,10 @@ export default {
       return handlePrepare(request, env);
     }
 
+    if (url.pathname === "/count" && request.method === "POST") {
+      return handleCount(request, env, ctx);
+    }
+
     if (url.pathname === "/webhook" && request.method === "POST") {
       return handleWebhook(request, env, ctx);
     }
@@ -127,7 +132,25 @@ async function handlePrepare(request, env) {
 
   const orderId = crypto.randomUUID();
   await createOrder(env, orderId, payload);
+  await countEvent(env, "buy");
   return new Response(JSON.stringify({ orderId }), { status: 200, headers });
+}
+
+/* Private visitor counter (see stats.js). Only counts calls from the site's own pages
+   (an Origin on ALLOWED_ORIGIN); anything else is ignored. Always answers 204 so the
+   page never waits on it or shows an error. */
+async function handleCount(request, env, ctx) {
+  const headers = corsHeaders(env, request);
+  const origin = request.headers.get("Origin") || "";
+  const allowed = String(env.ALLOWED_ORIGIN || "").split(",").map((o) => o.trim().replace(/\/+$/, "")).filter(Boolean);
+  if (!origin || !allowed.includes(origin)) return new Response(null, { status: 204, headers });
+  let event = "";
+  try { event = String((JSON.parse(await request.text()) || {}).e || ""); } catch (e) {}
+  if (event && event !== "buy") {
+    const work = countEvent(env, event);
+    if (ctx && ctx.waitUntil) ctx.waitUntil(work); else await work;
+  }
+  return new Response(null, { status: 204, headers });
 }
 
 /* Admin-only counterpart to the real $25/$7 purchase flow, for making a customer whole
@@ -330,7 +353,8 @@ async function handleAdminLog(url, env) {
   const hiddenCount = ownEmail ? orders.filter((o) => (o.customerEmail || "").toLowerCase() === ownEmail).length : 0;
   const visibleOrders = showAll || !ownEmail ? orders : orders.filter((o) => (o.customerEmail || "").toLowerCase() !== ownEmail);
 
-  return new Response(renderAdminLogHtml(visibleOrders, token, { showAll, hiddenCount, hasOwnEmail: !!ownEmail }), {
+  const stats = await readStats(env, 45);
+  return new Response(renderAdminLogHtml(visibleOrders, token, { showAll, hiddenCount, hasOwnEmail: !!ownEmail, stats }), {
     status: 200,
     headers: { "Content-Type": "text/html; charset=utf-8" },
   });
@@ -385,7 +409,10 @@ function humanizeSectionKey(key) {
 }
 
 function renderAdminLogHtml(orders, token, viewState = {}) {
-  const { showAll = false, hiddenCount = 0, hasOwnEmail = false } = viewState;
+  const { showAll = false, hiddenCount = 0, hasOwnEmail = false, stats = [] } = viewState;
+  const statRows = stats.map((d) => `<tr><td>${escapeHtml(d.date)}</td><td>${d.visit || 0}</td><td>${d.chart || 0}</td><td>${d.offer_click || 0}</td><td>${d.buy || 0}</td></tr>`).join("");
+  const sum = (k) => stats.slice(0, 7).reduce((s, d) => s + (d[k] || 0), 0);
+  const statsHtml = stats.length ? `<details class="order" open><summary><span class="on">Visitors &amp; charts</span><span class="od">last 7 days: ${sum("visit")} visits &middot; ${sum("chart")} charts &middot; ${sum("offer_click")} reading-button taps &middot; ${sum("buy")} went to checkout</span></summary><div class="order-body"><table class="pts"><tr><th>Day</th><th>Visits</th><th>Charts made</th><th>$25 button taps</th><th>Went to checkout</th></tr>${statRows}</table><div class="meta">Counts only, no personal info. Counting started when this was added, so earlier days are 0. Your own visits count too.</div></div></details>` : "";
   const rows = orders.map((o) => {
     const c = o.payload?.customer || {};
     const attr = o.payload?.attribution || {};
@@ -471,6 +498,7 @@ h1{font-size:18px;margin:0 0 4px;}
 .toggle a{color:#22D3EE;}
 </style></head><body>
 <h1>Reading Log</h1>
+${statsHtml}
 <div class="count">${orders.length} order${orders.length === 1 ? "" : "s"} &middot; most recent first</div>
 ${hasOwnEmail ? `<div class="toggle">${
   showAll
