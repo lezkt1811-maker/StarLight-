@@ -573,7 +573,7 @@ class Cursor {
      cell still works and falls back to opts.bold/MUTED, same as row()). */
   coloredRow(cells, widths, opts = {}) {
     const size = opts.size || 13;
-    const rowHeight = size + 10;
+    const rowHeight = opts.rowHeight || size + 10;
     this.ensureSpace(rowHeight);
     if (opts.band) {
       const tableWidth = widths.reduce((a, b) => a + b, 0);
@@ -1252,28 +1252,35 @@ const ASPECT_ORDER = ["Conjunction", "Opposition", "Trine", "Sextile", "Square",
    conjunctions, then oppositions, trines, sextiles and squares, each under its
    own title in that aspect's color, closest orb first. */
 function drawAspectsTable(cursor, payload) {
-  const size = 13;
   const groups = new Map();
   (payload.aspects || []).forEach((a) => groups.set(a.aspect, [...(groups.get(a.aspect) || []), a]));
   const rank = (name) => (ASPECT_ORDER.includes(name) ? ASPECT_ORDER.indexOf(name) : ASPECT_ORDER.length);
   const types = [...groups.keys()].sort((a, b) => rank(a) - rank(b));
 
-  cursor.spacer(14);
-  cursor.ensureSpace(20 + 30 + 5 * (size + 10));
+  if (!types.length) return;
+
+  // Always its own page, never sharing with the planets. Rows tighten a little
+  // so the whole list fits on that one page; a very long list still continues.
+  cursor.newPage();
   cursor.heading("Your Aspects", 20);
+  const total = (payload.aspects || []).length;
+  const GAP = 6;
+  const fits = (cursor.y - MARGIN - 14 - (types.length - 1) * GAP - types.length * 4) / (total + types.length);
+  const rowHeight = Math.max(18, Math.min(24, fits));
+  const size = rowHeight >= 22 ? 13.5 : rowHeight >= 19.5 ? 13 : 12.5;
   const colorByName = buildPointColorByName(payload);
   const widths = [150, 150, 48];
   const groupTitle = (type, more) =>
     cursor.coloredRow(
       [{ text: `${type === "Quincunx" ? "Quincunxes" : `${type}s`}${more ? ", continued" : ""}`, color: colorForAspect(type), bold: true }, { text: "" }, { text: more ? "" : "Orb", bold: true }],
       widths,
-      { size: more ? 14 : 16 }
+      { size: more ? 14 : 15, rowHeight: rowHeight + 4 }
     );
   types.forEach((type, n) => {
     // when the list continues onto a new page, repeat the title there
     cursor.repeatHeader = () => cursor.heading("Your Aspects \u2013 continued", 16, { toc: false });
-    if (n) cursor.spacer(10);
-    cursor.ensureSpace(3 * (size + 12)); // a group title never sits alone at the bottom
+    if (n) cursor.spacer(GAP);
+    cursor.ensureSpace(Math.min(3, groups.get(type).length + 1) * rowHeight + 4); // a group title never sits alone at the bottom
     groupTitle(type);
     cursor.repeatHeader = () => {
       cursor.heading("Your Aspects \u2013 continued", 16, { toc: false });
@@ -1290,7 +1297,7 @@ function drawAspectsTable(cursor, payload) {
             { text: `${a.orb}\u00b0` },
           ],
           widths,
-          { band: i % 2 === 0, size }
+          { band: i % 2 === 0, size, rowHeight }
         );
       });
   });
