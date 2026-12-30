@@ -21,7 +21,7 @@ const RULE_LIGHT = rgb(0.5, 0.32, 0.68); // mid-violet border, visible against t
 const GOLD_BRIGHT = rgb(1.0, 0.84, 0.25); // bright metallic gold — border stars/sparkles
 const GOLD_SOFT = rgb(0.86, 0.68, 0.32); // deeper champagne gold — border stars/sparkles, alternates with GOLD_BRIGHT
 const HIGHLIGHT = rgb(1.0, 0.82, 0.45); // warm gold — bolded in-text keywords, echoes the star border
-const RX_RED = rgb(1.0, 0.42, 0.42); // retrograde marker — matches the site's "Rx" flag color
+const RX_RED = rgb(1, 0, 0); // retrograde marker -- true red, like Venus and house 3
 
 /* Same per-planet/point color key the live site uses for the chart wheel, the
    placements table, and the aspects list (PLANET_COLOR in index.html) -- kept
@@ -1229,12 +1229,12 @@ function buildPointColorByName(payload) {
    degree, house, Rx). The tropical comparison is left for the 12 vs 13
    section later in the reading. Always starts on its own page. */
 function drawPlacementsTable(cursor, payload) {
-  const size = 15;
+  const size = 14;
   const points = payload.points || [];
   cursor.newPage();
   cursor.heading("Your Planets", 20);
-  const widths = [146, 100, 42, 42, 18];
-  cursor.row(["Point", "Sign", "Deg", "House", ""], widths, { bold: true, size: 14 });
+  const widths = [123, 83, 32, 44, 66];
+  cursor.row(["Point", "Sign", "Deg", "House", "Retrograde"], widths, { bold: true, size: 12 });
   points.forEach((p, i) => {
     cursor.coloredRow(
       [
@@ -1245,7 +1245,7 @@ function drawPlacementsTable(cursor, payload) {
         { text: p.retrograde ? "Rx" : "", color: RX_RED, bold: true },
       ],
       widths,
-      { band: i % 2 === 1, size }
+      { band: i % 2 === 1, size, rowHeight: 25 }
     );
   });
 }
