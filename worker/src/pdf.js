@@ -108,6 +108,25 @@ function readable(c) {
 function colorForPoint(key) {
   return readable(PLANET_COLOR[key] || INK);
 }
+/* The 13 house colors on the chart wheel's outer ring (HCOL in index.html), house 1 first. */
+const HOUSE_COLOR = [
+  rgb(1, 0.169, 0.839), // 1
+  rgb(1, 0.478, 0), // 2
+  rgb(1, 0, 0), // 3
+  rgb(0, 1, 0), // 4
+  rgb(0, 0.357, 1), // 5
+  rgb(0.486, 0.302, 1), // 6
+  rgb(1, 0.902, 0), // 7
+  rgb(1, 0.478, 0), // 8
+  rgb(1, 0, 0), // 9
+  rgb(0, 1, 0), // 10
+  rgb(0, 0.357, 1), // 11
+  rgb(0.486, 0.302, 1), // 12
+  rgb(1, 0.902, 0), // 13
+];
+function colorForHouse(house) {
+  return readable(HOUSE_COLOR[Number(house) - 1] || INK);
+}
 function colorForSign(name) {
   return readable(SIGN_COLOR[name] || MUTED);
 }
@@ -1222,7 +1241,7 @@ function drawPlacementsTable(cursor, payload) {
         { text: p.name, color: colorForPoint(p.key), bold: true },
         { text: p.trueSky.constellation, color: colorForSign(p.trueSky.constellation), bold: true },
         { text: `${Math.floor(p.trueSky.degree)}\u00b0`, color: INK },
-        { text: p.house, color: INK },
+        { text: p.house, color: colorForHouse(p.house), bold: true },
         { text: p.retrograde ? "Rx" : "", color: RX_RED, bold: true },
       ],
       widths,
