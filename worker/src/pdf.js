@@ -5,6 +5,7 @@ import { deriveChartFacts, describeOccupants, describeStelliums } from "./facts.
 import { LOGO_BADGE_PNG_BASE64 } from "./logo.js";
 import { POINT_GLYPH, SIGN_GLYPH } from "./glyphs.js";
 import { wheelTargets } from "./wheelmap.js";
+import { drawBigWheel } from "./bigwheel.js";
 
 const PAGE_SIZE = [420, 860]; // phone-shaped portrait page (about the shape of a phone screen): type reads large with no side-scrolling
 const MARGIN = 36; // side and bottom margin
@@ -825,6 +826,7 @@ export async function buildReadingPdf(payload, interpretation) {
   cursor.newPage();
   const tocPage = cursor.page;
 
+  drawFullWheelPage(cursor, payload);
   // The wheel with a name and arrow for every symbol, and the planet list under
   // it, all on one page; the aspects follow on their own page.
   await drawChartPage(doc, cursor, payload);
@@ -1180,6 +1182,41 @@ function buildPointColorByName(payload) {
 
 const CHART_MARGIN = 14; // this one page runs wider than the rest so the wheel and list both fit
 
+/* The wheel alone on its own page, as wide as the page, drawn as shapes so it
+   stays sharp when zoomed in. The customer's name and birth details sit big at the top. */
+function drawFullWheelPage(cursor, payload) {
+  cursor.newPage();
+  const page = cursor.page;
+  const W = PAGE_SIZE[0] - 4;
+  const roof = PAGE_SIZE[1] - 38;
+  page.drawRectangle({ x: 0, y: 0, width: PAGE_SIZE[0], height: roof, color: rgb(0, 0, 0) });
+  cursor.label = "Your Chart";
+  cursor.pageLabels[cursor.pageLabels.length - 1] = "Your Chart";
+  (cursor.toc = cursor.toc || []).push({ title: "Your Chart", kicker: "", page, pageIndex: cursor.pageLabels.length - 1, y: roof });
+
+  const who = payload.customer || {};
+  const center = (value, y, biggest, font, color) => {
+    const text = String(value);
+    let size = biggest;
+    while (size > 9 && font.widthOfTextAtSize(text, size) > PAGE_SIZE[0] - 36) size -= 0.5;
+    page.drawText(text, { x: (PAGE_SIZE[0] - font.widthOfTextAtSize(text, size)) / 2, y, size, font, color });
+  };
+  const [year, month, date] = String(who.birthDate || "").split("-").map(Number);
+  const day = date ? `${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][month - 1]} ${date}, ${year}` : "";
+  const [hour, minute] = String(who.birthTime24h || "").split(":");
+  const time = minute ? `${Number(hour) % 12 || 12}:${minute} ${Number(hour) < 12 ? "AM" : "PM"}` : "";
+  center(who.name || "Your Chart", roof - 44, 34, cursor.boldFont, INK);
+  center([day, time].filter(Boolean).join(" at ") || " ", roof - 74, 18, cursor.font, HIGHLIGHT);
+  center(who.birthLocation || " ", roof - 99, 18, cursor.font, HIGHLIGHT);
+
+  const room = roof - 112 - 34;
+  try {
+    drawBigWheel(page, { x: 2, top: 34 + room - (room - W * 1.05) * 0.35, W, payload, font: cursor.boldFont, colors: { house: HOUSE_COLOR, sign: SIGN_COLOR, point: PLANET_COLOR, aspect: ASPECT_COLOR } });
+  } catch (e) {
+    console.error("Could not draw the full-size wheel", e.message);
+  }
+}
+
 /* One page: the customer's wheel, a name beside it for every planet and point
    with an arrow to its symbol, and the planet list underneath. */
 async function drawChartPage(doc, cursor, payload) {
@@ -1259,10 +1296,10 @@ function drawLabeledWheel(cursor, payload, png) {
       const dy = t.ty - from.y;
       const len = Math.hypot(dx, dy) || 1;
       const [ux, uy] = [dx / len, dy / len];
-      const base = { x: t.tx - ux * 5, y: t.ty - uy * 5 };
-      page.drawLine({ start: from, end: base, thickness: 0.9, color });
+      const base = { x: t.tx - ux * 4, y: t.ty - uy * 4 };
+      page.drawLine({ start: from, end: base, thickness: 0.45, color });
       // arrowhead (SVG y runs down)
-      page.drawSvgPath(`M${ux * 5} ${-uy * 5}L${-uy * 2.6} ${-ux * 2.6}L${uy * 2.6} ${ux * 2.6}Z`, { x: base.x, y: base.y, color });
+      page.drawSvgPath(`M${ux * 4} ${-uy * 4}L${-uy * 1.8} ${-ux * 1.8}L${uy * 1.8} ${ux * 1.8}Z`, { x: base.x, y: base.y, color });
     });
   }
 }

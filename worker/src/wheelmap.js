@@ -50,18 +50,26 @@ function packAnglesOnRing(cwAngles, minSepDeg, maxDriftDeg, forbiddenZones) {
   return a.map(mod);
 }
 
+const cwFrom = (asc) => (p) => mod(p.longitude - asc.longitude);
+
+/** Every symbol with its true place (cw) and where it is drawn after crowded ones are nudged apart (disp). */
+export function symbolSpots(points, asc, mc) {
+  const cwOf = cwFrom(asc);
+  const sorted = points.filter((p) => !["Ascendant", "MC", "IC"].includes(p.key)).sort((a, b) => cwOf(a) - cwOf(b));
+  const packed = packAnglesOnRing(sorted.map(cwOf), S.planetSpacing, S.planetMaxShift, [{ center: 0, halfWidth: 14 }, { center: cwOf(mc), halfWidth: 14 }]);
+  return sorted.map((p, i) => ({ p, cw: cwOf(p), disp: packed[i] }));
+}
+
 /** [{ key, name, side (-1 left, 1 right), x, y }]: the outside edge of each symbol and its degree. */
 export function wheelTargets(points) {
   const asc = points.find((p) => p.key === "Ascendant");
   const mc = points.find((p) => p.key === "MC");
   if (!asc || !mc) return [];
   const angle = (cw) => Math.PI - (cw * Math.PI) / 180;
-  const cwOf = (p) => mod(p.longitude - asc.longitude);
-  const sorted = points.filter((p) => !["Ascendant", "MC", "IC"].includes(p.key)).sort((a, b) => cwOf(a) - cwOf(b));
-  const packed = packAnglesOnRing(sorted.map(cwOf), S.planetSpacing, S.planetMaxShift, [{ center: 0, halfWidth: 14 }, { center: cwOf(mc), halfWidth: 14 }]);
-  const out = sorted.map((p, i) => {
-    const c = Math.cos(angle(packed[i]));
-    const s = Math.sin(angle(packed[i]));
+  const cwOf = cwFrom(asc);
+  const out = symbolSpots(points, asc, mc).map(({ p, disp }) => {
+    const c = Math.cos(angle(disp));
+    const s = Math.sin(angle(disp));
     const x = 0.5 + c * (S.wheelSize + S.planetDistanceSides);
     const y = 0.5 + s * (S.wheelSize + S.planetDistanceTopBottom);
     const text = (`${Number(p.trueSky?.degree || 0).toFixed(0)}`.length * 0.56 + 0.4 + (p.retrograde ? 1 : 0)) * S.planetDegreeSize;
