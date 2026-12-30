@@ -418,7 +418,34 @@ body.sc13-nochart #resurrection, body.sc13-nochart .wheel-card, body.sc13-nochar
 .sc13-lil-chips a{text-decoration:none;}
 @media(max-width:560px){.sc13-nav{flex-wrap:nowrap;justify-content:space-between !important;padding:6px 10px;}.sc13-nav .sc13-nav-links{display:none;}.sc13-nav .sc13-nav-brand{width:auto;margin:0;}.sc13-nav .sc13-nav-cta{margin:0;}#sc13BirthForm{scroll-margin-top:62px;}}
 @media(min-width:760px){.sc13-board{grid-template-columns:minmax(200px,1fr) minmax(0,420px) minmax(200px,1fr);gap:14px;padding:16px 16px 4px;}.sc13-side{gap:14px;}.sc13-mid{min-height:440px;}.sc13-tile i{font-size:26px;}.sc13-tile b{font-size:18px;}.sc13-tile span{font-size:14.5px;}.sc13-board .sc13-lil-chips a{font-size:15px;}.sc13-mid h2{font-size:36px;}}
-</style> </head> <body id="top" class="sc13-nochart">
+/* the same board, all the way down the page. Its boxes open full-width panels right below it. */
+.sc13-board-2,.sc13-board-3{margin-top:22px;}
+@media(max-width:560px){.wrap>.sc13-board-2,.wrap>.sc13-panel{margin-left:-8px;margin-right:-8px;}.wrap>.sc13-board-2{padding-left:0;padding-right:0;}.sc13-board .sc13-tool-copy{display:none;}.sc13-board .sc13-tool-vs{height:56px;gap:7px;}.sc13-board .sc13-vs-13{font-size:34px;}.sc13-board .sc13-vs-12{font-size:28px;}}
+@media(max-width:560px){.wrap>#sc13BirthForm,.wrap>#sc13ReadingProduct{margin-left:-8px;margin-right:-8px;}}
+.sc13-board-title{grid-column:1/-1;margin:4px 0;text-align:center;font:900 22px/1.2 Cinzel,serif;color:#fff;text-shadow:0 0 10px #00F0FF,0 0 24px #B300FF;}
+.sc13-board .sc13-tools{margin:0;padding:0;max-width:none;grid-template-columns:minmax(0,1fr);gap:8px;}
+.sc13-board .sc13-tool{padding:10px 8px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.sc13-board .sc13-tool-orbit,.sc13-board .sc13-tool-vs{flex:none;}
+.sc13-board .sc13-tool-title{font-size:16px;margin:4px 0;}
+.sc13-board .sc13-tool-copy{font-size:13px;margin-bottom:8px;}
+.sc13-board .sc13-tool-btn{width:100%;min-height:48px;padding:6px;border-radius:12px;font-size:13px;letter-spacing:.02em;}
+.sc13-mid-art{display:flex;flex-direction:column;}
+.sc13-mid-art>img{width:100%;height:150px;object-fit:cover;object-position:50% 20%;display:block;}
+.sc13-mid-art>div{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;gap:6px;padding:8px;text-align:center;}
+.sc13-mid-art p{margin:0;font:700 13px/1.35 Raleway,Arial,sans-serif;color:#f0f4ff;}
+.sc13-mid-art p b{font-size:15px;color:#ffd700;}
+.sc13-mid-art em{color:#00F0FF;font-style:normal;}
+.sc13-mid-art .sc13-lil-talk{min-height:48px;display:flex;align-items:center;justify-content:center;border-radius:12px;text-align:center;text-decoration:none;font:900 14px Raleway,Arial,sans-serif;}
+.sc13-js .sc13-panel:not([open]){display:none;}
+.sc13-panel{max-width:1088px;margin:12px auto;scroll-margin-top:62px;}
+@media(max-width:1110px){body>.sc13-panel{margin-left:8px;margin-right:8px;}}
+.sc13-panel.sc13-section,.sc13-panel-q{padding:18px 14px;border-radius:16px;border:1px solid #00F0FF !important;background:radial-gradient(ellipse at 50% 0%,rgba(179,0,255,.3),rgba(0,0,0,.92) 70%);box-shadow:0 0 14px rgba(0,240,255,.5),0 0 34px rgba(255,0,200,.3);}
+.sc13-panel-q summary{font-size:17px;}
+.sc13-js .sc13-panel-q summary:before{content:'' !important;}
+.sc13-panel-q p{font-size:15px;}
+.sc13-panel-close{display:block;margin:14px auto 0;min-height:46px;padding:0 26px;border-radius:12px;border:1px solid #FF00C8;background:rgba(255,0,200,.15);color:#fff;font:900 14px Raleway,Arial,sans-serif;cursor:pointer;}
+@media(min-width:760px){.sc13-board-title{font-size:30px;}.sc13-board .sc13-tool-title{font-size:21px;}.sc13-mid-art>img{height:230px;}.sc13-mid-art p{font-size:15px;}.sc13-mid-art p b{font-size:19px;}}
+</style> <script>document.documentElement.classList.add("sc13-js");</script> </head> <body id="top" class="sc13-nochart">
 <div id="sc13StickyBuy">
   <div class="sc13-sticky-inner">
     <div class="sc13-sticky-text"><span>Your chart is ready</span>Full 13-sign reading &mdash; $25</div>
@@ -429,14 +456,35 @@ body.sc13-nochart #resurrection, body.sc13-nochart .wheel-card, body.sc13-nochar
 <script src="star-sparkle.js"></script>
 <script src="/lilith-embed.js" defer></script>
 <script>
-/* The board's tiles: run the two tools, and open a folded section before going to it. */
-document.addEventListener("click", function(e){
-  var tile = e.target.closest ? e.target.closest(".sc13-tile") : null;
-  if(!tile || e.ctrlKey || e.metaKey || e.shiftKey) return;
-  var tool = tile.getAttribute("data-board"), run = tool === "sky" ? window.sc13PlanetsNowFromTools : tool === "compare" ? window.sc13CompareOpen : null;
-  if(typeof run === "function"){ e.preventDefault(); run(); return; }
-  var to = tile.getAttribute("href").charAt(0) === "#" && document.querySelector(tile.getAttribute("href"));
-  if(to && to.tagName === "DETAILS") to.open = true;
+/* The boxes: run the two tools, or open a panel at full width. One panel at a time. */
+document.addEventListener("DOMContentLoaded", function(){
+  function panel(hash){ var p = hash && hash.length > 1 && document.getElementById(hash.slice(1)); return p && p.classList.contains("sc13-panel") ? p : null; }
+  function show(p){
+    document.querySelectorAll(".sc13-panel[open]").forEach(function(o){ if(o !== p) o.open = false; });
+    p.open = true;
+    p.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start"});
+  }
+  document.querySelectorAll(".sc13-panel").forEach(function(p){
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "sc13-panel-close"; b.textContent = "\u2715 Close";
+    b.addEventListener("click", function(){
+      p.open = false;
+      var tile = document.querySelector('.sc13-tile[href="#' + p.id + '"]');
+      if(tile){ tile.scrollIntoView({block:"center"}); tile.focus({preventScroll:true}); }
+    });
+    p.appendChild(b);
+  });
+  document.addEventListener("click", function(e){
+    var a = e.target.closest ? e.target.closest("a[href]") : null;
+    if(!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    var tool = a.getAttribute("data-board"), run = tool === "sky" ? window.sc13PlanetsNowFromTools : tool === "compare" ? window.sc13CompareOpen : null;
+    if(typeof run === "function"){ e.preventDefault(); run(); return; }
+    var p = a.getAttribute("href").charAt(0) === "#" && panel(a.getAttribute("href"));
+    if(p){ e.preventDefault(); show(p); }
+  });
+  function fromAddress(){ var p = panel(location.hash); if(p) show(p); }
+  window.addEventListener("hashchange", fromAddress);
+  fromAddress();
 });
 </script>
 <header class="sc13-nav">
@@ -488,8 +536,6 @@ document.addEventListener("click", function(e){
 <div id="sc13PlotTwist" style="display:none;"></div>
 </div>
 
-<picture><source srcset="images/starchart13-serpent-banner.webp" type="image/webp"><img class="sc13-logo-big" src="images/starchart13-serpent-banner.jpg" width="1200" height="800" loading="lazy" alt="Star Chart 13 — 13-sign astrology with Ophiuchus, StarChart13.com"></picture>
-
 <div class="sc13-section" id="resurrection" style="margin:26px auto 4px;">
   <h2 class="sc13-section-title">CELESTIAL CHART RESURRECTION</h2>
   <p class="sc13-section-copy">Your familiar chart, side by side with the real constellations.</p>
@@ -518,6 +564,8 @@ document.addEventListener("click", function(e){
 </div>
 
 <div id="sc13Notable" style="display:none;max-width:640px;margin:20px auto 0;padding:0 16px;"></div>
+
+<picture><source srcset="images/starchart13-serpent-banner.webp" type="image/webp"><img class="sc13-logo-big" src="images/starchart13-serpent-banner.jpg" width="1200" height="800" loading="lazy" alt="Star Chart 13 — 13-sign astrology with Ophiuchus, StarChart13.com"></picture>
 
 <div class="sc13-section" id="fullChart" style="margin:20px auto 4px;">
   <h2 class="sc13-section-title" style="margin-bottom:6px;">YOUR CHART HAS A PLOT TWIST.</h2>
@@ -595,20 +643,6 @@ document.addEventListener("click", function(e){
   </div>
 </div>
 
-<div class="sc13-tools" id="sc13Tools">
-  <div class="sc13-tool sc13-tool-now">
-    <div class="sc13-tool-orbit" aria-hidden="true"><span class="sc13-orbit-ring"></span><span class="sc13-orbit-planet"></span><span class="sc13-orbit-core">&#9790;</span></div>
-    <h3 class="sc13-tool-title">THE SKY RIGHT NOW</h3>
-    <p class="sc13-tool-copy">See where every planet is at this exact moment.</p>
-    <button type="button" class="sc13-tool-btn" onclick="sc13PlanetsNowFromTools()">&#127769; SHOW ME THE SKY NOW</button>
-  </div>
-  <div class="sc13-tool sc13-tool-compare">
-    <div class="sc13-tool-vs" aria-hidden="true"><span class="sc13-vs-12">12</span><span class="sc13-vs-mid">VS</span><span class="sc13-vs-13">13</span></div>
-    <h3 class="sc13-tool-title">COMPARE YOUR CHARTS</h3>
-    <p class="sc13-tool-copy">Your traditional chart side by side with your Star Chart 13 chart.</p>
-    <button type="button" class="sc13-tool-btn" onclick="if(typeof sc13CompareOpen==='function'){sc13CompareOpen();}">&#128260; COMPARE MY CHARTS</button>
-  </div>
-</div>
 <script>function sc13PlanetsNowFromTools(){
   window.sc13SkyNowAuto = !!navigator.geolocation;
   loadPlanetsNow();
@@ -695,7 +729,33 @@ document.addEventListener("click", function(e){
 
 </div>
 
-<details class="sc13-section sc13-garden sc13-collapse" id="reclaimedGarden">
+<section class="sc13-board sc13-board-2" aria-label="More on Star Chart 13">
+  <nav class="sc13-side" aria-label="Stories">
+    <a class="sc13-tile" style="--c:#FF00C8" href="#reclaimedGarden"><i aria-hidden="true">&#127822;</i><b>The Garden</b><span>The myth, retold</span></a>
+    <a class="sc13-tile" style="--c:#ffd700" href="#signatureReadings"><i aria-hidden="true">&#128220;</i><b>Inside the $25</b><span>What you get</span></a>
+    <a class="sc13-tile" style="--c:#00F0FF" href="#why13"><i aria-hidden="true">&#11088;</i><b>Grid or Sky?</b><span>Why 13, not 12</span></a>
+  </nav>
+  <div class="sc13-tools" id="sc13Tools">
+  <div class="sc13-tool sc13-tool-now">
+    <div class="sc13-tool-orbit" aria-hidden="true"><span class="sc13-orbit-ring"></span><span class="sc13-orbit-planet"></span><span class="sc13-orbit-core">&#9790;</span></div>
+    <h3 class="sc13-tool-title">THE SKY RIGHT NOW</h3>
+    <p class="sc13-tool-copy">See where every planet is at this exact moment.</p>
+    <button type="button" class="sc13-tool-btn" onclick="sc13PlanetsNowFromTools()">&#127769; SHOW ME THE SKY NOW</button>
+  </div>
+  <div class="sc13-tool sc13-tool-compare">
+    <div class="sc13-tool-vs" aria-hidden="true"><span class="sc13-vs-12">12</span><span class="sc13-vs-mid">VS</span><span class="sc13-vs-13">13</span></div>
+    <h3 class="sc13-tool-title">COMPARE YOUR CHARTS</h3>
+    <p class="sc13-tool-copy">Your traditional chart side by side with your Star Chart 13 chart.</p>
+    <button type="button" class="sc13-tool-btn" onclick="if(typeof sc13CompareOpen==='function'){sc13CompareOpen();}">&#128260; COMPARE MY CHARTS</button>
+  </div>
+</div>
+  <nav class="sc13-side" aria-label="Dates and book">
+    <a class="sc13-tile" style="--c:#39ff9c" href="#ophiuchusCampaign"><i aria-hidden="true">&#128013;</i><b>Serpent&rsquo;s Bite</b><span>Born in it?</span></a>
+    <a class="sc13-tile" style="--c:#3d8bff" href="true-sky-zodiac-dates.html"><i aria-hidden="true">&#128197;</i><b>Real Dates</b><span>All 13 signs</span></a>
+    <a class="sc13-tile" style="--c:#c04bff" href="gospel-of-lilith-and-eve.html"><i aria-hidden="true">&#128213;</i><b>My Book</b><span>Lilith and Eve</span></a>
+  </nav>
+</section>
+<details class="sc13-section sc13-garden sc13-collapse sc13-panel" id="reclaimedGarden">
   <summary class="sc13-collapse-summary"><span class="sc13-eyebrow">The Mythology of Star Chart 13</span><h2 class="sc13-section-title">THE RECLAIMED GARDEN<span class="sc13-collapse-chevron" aria-hidden="true">&#9662;</span></h2></summary>
   <p class="sc13-section-copy">The serpent isn&#39;t shame &mdash; it&#39;s wisdom and transformation. Lilith is sovereignty, Eve is awakening, and Ophiuchus, the Serpent Bearer, stands between them.</p>
   <img src="images/lilith-eve-astrology-banner.jpg" alt="Lilith and Eve, reunited" loading="lazy" style="display:block;width:100%;max-width:480px;margin:4px auto 18px;border-radius:14px;box-shadow:0 0 24px rgba(0,240,255,.4);">
@@ -709,7 +769,7 @@ document.addEventListener("click", function(e){
   <p style="text-align:center;margin-top:14px;font-size:14px;line-height:1.7;"><a href="gospel-of-lilith-and-eve.html" style="color:#00F0FF;text-decoration:underline;">The book: <em>The Gospel of Lilith and Eve: A Gnostic Gospel</em> &rarr;</a></p>
 </details>
 
-<details class="sc13-section sc13-collapse" id="signatureReadings">
+<details class="sc13-section sc13-collapse sc13-panel" id="signatureReadings">
   <summary class="sc13-collapse-summary"><span class="sc13-eyebrow">Choose Your Depth</span><h2 class="sc13-section-title">WHAT'S INSIDE THE $25 READING<span class="sc13-collapse-chevron" aria-hidden="true">&#9662;</span></h2></summary>
   <div class="sc13-reading-grid">
     <div class="sc13-reading-card">
@@ -733,7 +793,7 @@ document.addEventListener("click", function(e){
   </div>
 </details>
 
-<details class="sc13-section sc13-collapse" id="why13">
+<details class="sc13-section sc13-collapse sc13-panel" id="why13">
   <summary class="sc13-collapse-summary"><span class="sc13-eyebrow">The Framework</span><h2 class="sc13-section-title">12 IS THE GRID.<br>13 IS THE SKY.<span class="sc13-collapse-chevron" aria-hidden="true">&#9662;</span></h2></summary>
   <p class="sc13-section-copy">Traditional astrology uses 12 equal signs. Star Chart 13 uses the 13 real constellations, including Ophiuchus.</p>
   <div class="sc13-vs-grid">
@@ -750,7 +810,7 @@ document.addEventListener("click", function(e){
   <div class="sc13-cta-center"><a href="#sc13BirthForm" class="sc13-hero-cta" style="text-decoration:none;display:inline-block;">SEE THE DIFFERENCE</a></div>
 </details>
 
-<details class="sc13-section sc13-collapse" id="ophiuchusCampaign">
+<details class="sc13-section sc13-collapse sc13-panel" id="ophiuchusCampaign">
   <summary class="sc13-collapse-summary"><span class="sc13-eyebrow">The Campaign</span><h2 class="sc13-section-title">WERE YOU BORN IN THE SERPENT'S BITE?<span class="sc13-collapse-chevron" aria-hidden="true">&#9662;</span></h2></summary>
   <p class="sc13-section-copy">Ophiuchus season: about Nov 30 &ndash; Dec 18.</p>
   <p class="sc13-section-copy">Enter your exact birth details to know for sure.</p>
@@ -759,11 +819,7 @@ document.addEventListener("click", function(e){
 
 
 
-<div class="sc13-section">
-  <div class="sc13-trust-box">
-    <div class="sc13-trust-line">Constellation positions are astronomy.<br>What they mean is <em>astrology</em>.</div>
-  </div>
-</div>
+
 
 <script>
 /* ---------- Plot Twist banner (Sun sign vs astronomical constellation) ---------- */
@@ -2022,50 +2078,58 @@ window.addEventListener("DOMContentLoaded", sc13BuildDials);
 
 </div>
 
-<div class="sc13-about" style="text-align:center;">
-  <div class="card-title" style="text-align:center;">New to 13-sign astrology?</div>
-  <p>Ophiuchus, the 13th house, Lilith and Eve, and more.</p>
-  <a href="13-sign-astrology.html" class="sc13-hero-cta" style="display:inline-block;text-decoration:none;margin-top:6px;">EXPLORE THE 13-SIGN GUIDE</a>
-  <p style="margin-top:12px;font-size:13px;line-height:1.9;"><a href="ophiuchus-birth-dates.html" style="color:#00F0FF;text-decoration:underline;">Ophiuchus birth dates</a> &middot; <a href="true-sky-zodiac-dates.html" style="color:#00F0FF;text-decoration:underline;">True-sky zodiac dates</a> &middot; <a href="13-house-astrology.html" style="color:#00F0FF;text-decoration:underline;">13-house astrology</a></p>
-</div>
-
-<div class="sc13-method">
-  <div class="card-title" style="text-align:center;">The Method</div>
-  <p style="font-weight:800;">The stars didn't change. Your chart caught up.</p>
-  <p>Your chart, calculated on the 13 real constellations. Check any placement in Sky Map or Stellarium.</p>
-</div>
-
-<div class="sc13-about" id="sc13Faq" style="text-align:left;">
-  <div class="card-title" style="text-align:center;">Questions Before You Buy</div>
-  <details class="sc13-faq-item">
+<section class="sc13-board sc13-board-3" id="sc13Faq" aria-label="Questions before you buy">
+  <h2 class="sc13-board-title">Questions Before You Buy</h2>
+  <nav class="sc13-side" aria-label="Questions">
+    <a class="sc13-tile" style="--c:#00F0FF" href="#faqPrivate"><i aria-hidden="true">&#128274;</i><b>Is it private?</b><span>Your birth info</span></a>
+    <a class="sc13-tile" style="--c:#39ff9c" href="#faqFree"><i aria-hidden="true">&#127873;</i><b>Is it free?</b><span>The chart</span></a>
+    <a class="sc13-tile" style="--c:#ffd700" href="#faqArrive"><i aria-hidden="true">&#128231;</i><b>How it comes</b><span>After you pay</span></a>
+    <a class="sc13-tile" style="--c:#FF00C8" href="#faqWriter"><i aria-hidden="true">&#9997;&#65039;</i><b>Who writes it?</b><span>The reading</span></a>
+  </nav>
+  <div class="sc13-mid sc13-mid-art">
+    <img src="images/lilith-eve-faces.webp" width="640" height="560" alt="Lilith and Eve, side by side" loading="lazy">
+    <div>
+      <p><b>The stars didn&rsquo;t change. Your chart caught up.</b></p>
+      <p>Calculated on the 13 real constellations. Check any placement in Sky Map or Stellarium.</p>
+      <p>Constellation positions are astronomy. What they mean is <em>astrology</em>.</p>
+      <a class="sc13-lil-talk" href="13-sign-astrology.html">NEW HERE? START</a>
+    </div>
+  </div>
+  <nav class="sc13-side" aria-label="More questions">
+    <a class="sc13-tile" style="--c:#3d8bff" href="#faqTime"><i aria-hidden="true">&#8987;</i><b>No birth time?</b><span>You still can</span></a>
+    <a class="sc13-tile" style="--c:#ff5a36" href="#faqOrder"><i aria-hidden="true">&#128172;</i><b>Order help</b><span>Email me</span></a>
+    <a class="sc13-tile" style="--c:#c04bff" href="#faqMore"><i aria-hidden="true">&#128218;</i><b>Learn more</b><span>Ophiuchus and 13</span></a>
+    <a class="sc13-tile" style="--c:#8f7bff" href="privacy.html"><i aria-hidden="true">&#128737;&#65039;</i><b>Privacy</b><span>The full page</span></a>
+  </nav>
+</section>
+<details class="sc13-faq-item sc13-panel sc13-panel-q" id="faqPrivate">
     <summary>Is my birth information private?</summary>
     <p>Yes. Your name, birth date, exact birth time, and birth location are used only to calculate and deliver your chart and reading. See our <a href="privacy.html" style="color:#00F0FF;">Privacy details</a>.</p>
   </details>
-  <details class="sc13-faq-item">
+<details class="sc13-faq-item sc13-panel sc13-panel-q" id="faqFree">
     <summary>Is the free chart actually free?</summary>
     <p>Yes — no account or membership required. The $25 Full Reading is a single one-time purchase, not a subscription.</p>
   </details>
-  <details class="sc13-faq-item">
+<details class="sc13-faq-item sc13-panel sc13-panel-q" id="faqArrive">
     <summary>How do I get my reading after I pay?</summary>
     <p>Pay through Stripe and your PDF reading is emailed to you automatically, usually within a few minutes.</p>
   </details>
-  <details class="sc13-faq-item">
+<details class="sc13-faq-item sc13-panel sc13-panel-q" id="faqWriter">
     <summary>Who writes the reading?</summary>
     <p>Star Chart 13 calculates your 13-sign, 13-house chart. An AI writing system then turns your exact placements, houses and aspects into a written interpretation, laid out as a designed PDF. It is not hand-written by a human astrologer.</p>
   </details>
-  <details class="sc13-faq-item">
+<details class="sc13-faq-item sc13-panel sc13-panel-q" id="faqTime">
     <summary>What if I don't know my birth time?</summary>
     <p>You can still create a chart. If the time is left blank, the calculator uses 12:00 AM (midnight), or you can enter your best estimate. Your Rising sign, Midheaven, houses and sometimes your Moon sign depend on the exact time, so they may not be accurate without it. Your reading is written from the time you enter.</p>
   </details>
-  <details class="sc13-faq-item">
+<details class="sc13-faq-item sc13-panel sc13-panel-q" id="faqOrder">
     <summary>What if something goes wrong with my order?</summary>
     <p>Email <a href="mailto:katythomas96@yahoo.com" style="color:#00F0FF;">katythomas96@yahoo.com</a> with your order details and it'll be sorted out directly.</p>
   </details>
-  <details class="sc13-faq-item">
+<details class="sc13-faq-item sc13-panel sc13-panel-q" id="faqMore">
     <summary>Want more on Ophiuchus and the 13-sign system?</summary>
     <p>The <a href="13-sign-astrology.html" style="color:#00F0FF;">full 13-sign guide</a> covers Ophiuchus Rising, planets in Ophiuchus, the 13th house, and more FAQs in depth.</p>
   </details>
-</div>
 
 <!-- Star Chart 13 Facebook footer link -->
 <footer style="max-width:1040px;margin:28px auto 34px;padding:0 16px;text-align:center;">
