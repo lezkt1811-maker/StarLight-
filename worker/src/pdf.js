@@ -1245,36 +1245,54 @@ function drawAllHousesTable(cursor, facts) {
   cursor.repeatHeader = null;
 }
 
-/* Mirrors the "✦ MAJOR ASPECTS ✦" list shown directly under the placements
-   table on the site itself: each point in its own planet color, the aspect
-   name in that aspect's color (pink for conjunction/opposition, cyan for
-   trine, etc.) -- not a plain monochrome table. */
+// Same order as the aspects list on the site; any other type goes after these.
+const ASPECT_ORDER = ["Conjunction", "Opposition", "Trine", "Sextile", "Square", "Quincunx"];
+
+/* Grouped by aspect, like the "MAJOR ASPECTS" list on the site: all the
+   conjunctions, then oppositions, trines, sextiles and squares, each under its
+   own title in that aspect's color, closest orb first. */
 function drawAspectsTable(cursor, payload) {
-  // Same full-width, color-coded table style as the Placements Reference above.
   const size = 13;
+  const groups = new Map();
+  (payload.aspects || []).forEach((a) => groups.set(a.aspect, [...(groups.get(a.aspect) || []), a]));
+  const rank = (name) => (ASPECT_ORDER.includes(name) ? ASPECT_ORDER.indexOf(name) : ASPECT_ORDER.length);
+  const types = [...groups.keys()].sort((a, b) => rank(a) - rank(b));
+
   cursor.spacer(14);
-  cursor.ensureSpace(20 + 30 + 4 * (size + 10));
+  cursor.ensureSpace(20 + 30 + 5 * (size + 10));
   cursor.heading("Your Aspects", 20);
   const colorByName = buildPointColorByName(payload);
-  const widths = [118, 80, 120, 30];
-  const header = () => cursor.row(["Point 1", "Aspect", "Point 2", "Orb"], widths, { bold: true, size: 13 });
-  header();
-  // when the list continues onto a new page, repeat the title and column labels there
-  cursor.repeatHeader = () => {
-    cursor.heading("Your Aspects \u2013 continued", 16, { toc: false });
-    header();
-  };
-  (payload.aspects || []).forEach((a, i) => {
+  const widths = [150, 150, 48];
+  const groupTitle = (type, more) =>
     cursor.coloredRow(
-      [
-        { text: a.point1, color: colorByName[a.point1] || INK, bold: true },
-        { text: a.aspect, color: colorForAspect(a.aspect), bold: true },
-        { text: a.point2, color: colorByName[a.point2] || INK, bold: true },
-        { text: `${a.orb}\u00b0` },
-      ],
+      [{ text: `${type === "Quincunx" ? "Quincunxes" : `${type}s`}${more ? ", continued" : ""}`, color: colorForAspect(type), bold: true }, { text: "" }, { text: more ? "" : "Orb", bold: true }],
       widths,
-      { band: i % 2 === 1, size }
+      { size: more ? 14 : 16 }
     );
+  types.forEach((type, n) => {
+    // when the list continues onto a new page, repeat the title there
+    cursor.repeatHeader = () => cursor.heading("Your Aspects \u2013 continued", 16, { toc: false });
+    if (n) cursor.spacer(10);
+    cursor.ensureSpace(3 * (size + 12)); // a group title never sits alone at the bottom
+    groupTitle(type);
+    cursor.repeatHeader = () => {
+      cursor.heading("Your Aspects \u2013 continued", 16, { toc: false });
+      groupTitle(type, true);
+    };
+    groups
+      .get(type)
+      .sort((a, b) => Number(a.orb) - Number(b.orb))
+      .forEach((a, i) => {
+        cursor.coloredRow(
+          [
+            { text: a.point1, color: colorByName[a.point1] || INK, bold: true },
+            { text: a.point2, color: colorByName[a.point2] || INK, bold: true },
+            { text: `${a.orb}\u00b0` },
+          ],
+          widths,
+          { band: i % 2 === 0, size }
+        );
+      });
   });
   cursor.repeatHeader = null;
 }
