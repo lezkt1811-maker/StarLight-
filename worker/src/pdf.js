@@ -1267,44 +1267,59 @@ function drawLabeledWheel(cursor, payload, png) {
   }
 }
 
+const GRID_LINE = rgb(0.46, 0.33, 0.66); // the lines between the boxes of a table
+const GRID_HEAD = rgb(0.2, 0.09, 0.33); // title boxes
+
+/* One row of boxes, its top edge at `top`. A cell is { text, glyph, color, align, bold, size }. */
+function gridRow(cursor, x, top, widths, cells, { height, size = 12, fill, glyphScale = 0.12 }) {
+  const page = cursor.page;
+  const mid = top - height / 2;
+  cells.forEach((cell, n) => {
+    const w = widths[n];
+    page.drawRectangle({ x, y: top - height, width: w, height, color: cell.fill || fill, borderColor: GRID_LINE, borderWidth: 0.8 });
+    const s = cell.size || size;
+    const font = cell.bold === false ? cursor.font : cursor.boldFont;
+    const text = String(cell.text ?? "");
+    let at = x + 5;
+    if (cell.glyph) {
+      if (cell.glyph.length <= 2) page.drawText(cell.glyph, { x: at - 1, y: mid - s * 0.3, size: s * 0.8, font, color: cell.color });
+      else page.drawSvgPath(cell.glyph, { x: at + 6, y: mid, scale: glyphScale, color: cell.color });
+      at += 16;
+    } else if (cell.align === "center") at = x + (w - font.widthOfTextAtSize(text, s)) / 2;
+    if (text) page.drawText(text, { x: at, y: mid - s * 0.36, size: s, font, color: cell.color || INK });
+    x += w;
+  });
+  return top - height;
+}
+const pointGlyph = (key) => POINT_GLYPH[key] || (key === "Ascendant" ? "As" : key === "MC" ? "Mc" : "");
+
 /* The planet list: symbol, name, sign, degree, house (in the wheel's house
    colors) and a red Rx under "Retrograde". */
 function drawPlacementsTable(cursor, payload) {
-  const size = 13;
   const points = payload.points || [];
-  cursor.leftEdge = CHART_MARGIN + 6;
-  const widths = [20, 120, 19, 80, 47, 41, 53];
-  const rowHeight = Math.max(16, Math.min(23, (cursor.y - 26 - MARGIN) / points.length));
-  cursor.row(["", "Point", "", "Sign", "Degree", "House", "Retrograde"], widths, { bold: true, size: 10.5 });
-  const symbol = (path, column, color, scale) => {
-    const at = cursor.x + widths.slice(0, column).reduce((a, b) => a + b, 0) + 7;
-    cursor.page.drawSvgPath(path, { x: at, y: cursor.y + size * 0.36, scale, color });
-  };
+  const widths = [135, 103, 47, 43, 64];
+  let top = cursor.y + 12;
+  const height = Math.max(16, Math.min(24, (top - MARGIN + 4) / (points.length + 1)));
+  const head = (text, align) => ({ text, align, size: 10.5 });
+  top = gridRow(cursor, CHART_MARGIN, top, widths, [head("Point"), head("Sign"), head("Degree", "center"), head("House", "center"), head("Retrograde", "center")], { height, fill: GRID_HEAD });
   points.forEach((p, i) => {
-    const color = colorForPoint(p.key);
-    const signColor = colorForSign(p.trueSky.constellation);
-    const y = cursor.y;
-    cursor.coloredRow(
-      [
-        "",
-        { text: p.name, color, bold: true },
-        "",
-        { text: p.trueSky.constellation, color: signColor, bold: true },
-        { text: `${Math.floor(p.trueSky.degree)}\u00b0`, color: INK },
-        { text: p.house, color: colorForHouse(p.house), bold: true },
-        { text: p.retrograde ? "Rx" : "", color: RX_RED, bold: true },
-      ],
+    const sign = p.trueSky.constellation;
+    top = gridRow(
+      cursor,
+      CHART_MARGIN,
+      top,
       widths,
-      { band: i % 2 === 1, size, rowHeight }
+      [
+        { glyph: pointGlyph(p.key), text: p.name, color: colorForPoint(p.key) },
+        { glyph: SIGN_GLYPH[sign], text: sign, color: colorForSign(sign) },
+        { text: `${Math.floor(p.trueSky.degree)}\u00b0`, align: "center", bold: false },
+        { text: p.house, align: "center", color: colorForHouse(p.house) },
+        { text: p.retrograde ? "Rx" : "", align: "center", color: RX_RED },
+      ],
+      { height, size: 12.5, fill: i % 2 ? BOX_BG : PAGE_BG, glyphScale: 0.128 }
     );
-    const after = cursor.y;
-    cursor.y = y;
-    if (POINT_GLYPH[p.key]) symbol(POINT_GLYPH[p.key], 0, color, 0.135);
-    else if (p.key === "Ascendant" || p.key === "MC") cursor.page.drawText(p.key === "MC" ? "Mc" : "As", { x: cursor.x - 1, y, size: 11.5, font: cursor.boldFont, color });
-    if (SIGN_GLYPH[p.trueSky.constellation]) symbol(SIGN_GLYPH[p.trueSky.constellation], 2, signColor, 0.125);
-    cursor.y = after;
   });
-  cursor.leftEdge = null;
+  cursor.y = top - 22;
 }
 
 function drawAllHousesTable(cursor, facts) {
@@ -1340,44 +1355,37 @@ function drawAspectsTable(cursor, payload) {
   cursor.newPage();
   cursor.heading("Your Aspects", 20);
   const total = (payload.aspects || []).length;
-  const GAP = 6;
-  const fits = (cursor.y - MARGIN - 14 - (types.length - 1) * GAP - types.length * 4) / (total + types.length);
-  const rowHeight = Math.max(18, Math.min(24, fits));
-  const size = rowHeight >= 22 ? 13.5 : rowHeight >= 19.5 ? 13 : 12.5;
+  const GAP = 8;
   const colorByName = buildPointColorByName(payload);
-  const widths = [150, 150, 48];
-  const groupTitle = (type, more) =>
-    cursor.coloredRow(
-      [{ text: `${type === "Quincunx" ? "Quincunxes" : `${type}s`}${more ? ", continued" : ""}`, color: colorForAspect(type), bold: true }, { text: "" }, { text: more ? "" : "Orb", bold: true }],
-      widths,
-      { size: more ? 14 : 15, rowHeight: rowHeight + 4 }
-    );
+  const keyByName = Object.fromEntries((payload.points || []).map((p) => [p.name, p.key]));
+  const widths = [148, 148, 52];
+  let top = cursor.y + 12;
+  const height = Math.max(17, Math.min(24, (top - MARGIN + 4 - (types.length - 1) * GAP) / (total + types.length)));
+  const size = height >= 20 ? 12.5 : 12;
+  const title = (type, more) => {
+    const text = `${type === "Quincunx" ? "Quincunxes" : `${type}s`}${more ? ", continued" : ""}`;
+    top = gridRow(cursor, cursor.x, top, [296, 52], [{ text, color: colorForAspect(type), size: 13.5 }, { text: "Orb", align: "center", size: 10.5 }], { height, fill: GRID_HEAD });
+  };
+  const nextPage = () => {
+    cursor.newPage();
+    cursor.heading("Your Aspects \u2013 continued", 16, { toc: false });
+    top = cursor.y + 12;
+  };
   types.forEach((type, n) => {
-    // when the list continues onto a new page, repeat the title there
-    cursor.repeatHeader = () => cursor.heading("Your Aspects \u2013 continued", 16, { toc: false });
-    if (n) cursor.spacer(GAP);
-    cursor.ensureSpace(Math.min(3, groups.get(type).length + 1) * rowHeight + 4); // a group title never sits alone at the bottom
-    groupTitle(type);
-    cursor.repeatHeader = () => {
-      cursor.heading("Your Aspects \u2013 continued", 16, { toc: false });
-      groupTitle(type, true);
-    };
-    groups
-      .get(type)
-      .sort((a, b) => Number(a.orb) - Number(b.orb))
-      .forEach((a, i) => {
-        cursor.coloredRow(
-          [
-            { text: a.point1, color: colorByName[a.point1] || INK, bold: true },
-            { text: a.point2, color: colorByName[a.point2] || INK, bold: true },
-            { text: `${a.orb}\u00b0` },
-          ],
-          widths,
-          { band: i % 2 === 0, size, rowHeight }
-        );
-      });
+    const list = groups.get(type).sort((a, b) => Number(a.orb) - Number(b.orb));
+    if (n) top -= GAP;
+    if (top - Math.min(3, list.length + 1) * height < MARGIN - 6) nextPage(); // a title never sits alone at the bottom
+    title(type);
+    list.forEach((a, i) => {
+      if (top - height < MARGIN - 6) {
+        nextPage();
+        title(type, true);
+      }
+      const point = (name) => ({ glyph: pointGlyph(keyByName[name]), text: name, color: colorByName[name] || INK });
+      top = gridRow(cursor, cursor.x, top, widths, [point(a.point1), point(a.point2), { text: `${a.orb}\u00b0`, align: "center", bold: false }], { height, size, fill: i % 2 ? BOX_BG : PAGE_BG });
+    });
   });
-  cursor.repeatHeader = null;
+  cursor.y = top - 22;
 }
 
 /* Side by side, with the symbols and colors from the wheel: each point's sign
@@ -1388,58 +1396,47 @@ function drawTropicalComparisonTable(cursor, payload) {
   const points = payload.points || [];
   const asc = points.find((p) => p.key === "Ascendant");
   const house12 = (p) => (asc ? Math.floor(((((p.longitude - asc.longitude) % 360) + 360) % 360) / 30) + 1 : "");
-  const size = 11;
-  const rowHeight = 22;
-  const widths = [17, 95, 15, 87, 36, 15, 87, 28];
-  const full = PAGE_SIZE[0] - CHART_MARGIN * 2;
   const signs = points.filter((p) => p.trueSky.constellation !== p.tropical.sign).length;
   const houses = asc ? points.filter((p) => house12(p) !== Number(p.house)).length : 0;
   cursor.boldDataLine(`Changed: ${signs} of ${points.length} signs${asc ? `, ${houses} of ${points.length} houses` : ""}`);
-  cursor.ensureSpace((points.length + 2) * rowHeight + 24);
+  const height = 22;
+  cursor.ensureSpace((points.length + 2) * height + 10);
 
-  // this table runs wider than the card so both charts fit side by side
-  const top = cursor.y + 8;
-  const height = (points.length + 2) * rowHeight + 10;
-  cursor.page.drawRectangle({ x: CHART_MARGIN, y: top - height, width: full, height, color: PAGE_BG, borderColor: RULE_LIGHT, borderWidth: 0.6 });
-  cursor.leftEdge = CHART_MARGIN + 6;
-  const colX = (n) => cursor.x + widths.slice(0, n).reduce((a, b) => a + b, 0);
-  cursor.y -= 8;
-  const label = (text, n, y, color, s = 11.5) => cursor.page.drawText(text, { x: colX(n), y, size: s, font: cursor.boldFont, color });
-  label("Tropical: 12 signs", 2, cursor.y, HIGHLIGHT);
-  label("True Sky: 13 signs", 5, cursor.y, readable(rgb(0, 0.941, 1)));
-  cursor.y -= rowHeight - 4;
-  [["Point", 1], ["Sign", 2], ["House", 4], ["Sign", 5], ["House", 7]].forEach(([text, n]) => label(text, n, cursor.y, INK, 10));
-  cursor.y -= rowHeight;
-  const symbol = (path, n, color, scale) => path && cursor.page.drawSvgPath(path, { x: colX(n) + 6, y: cursor.y + size * 0.36, scale, color });
+  // boxes run wider than the card so both charts fit side by side
+  const widths = [114, 103, 36, 103, 36];
+  const start = cursor.y + 10;
+  const cyan = readable(rgb(0, 0.941, 1));
+  const [goldTint, cyanTint] = [rgb(0.25, 0.17, 0.12), rgb(0.03, 0.19, 0.25)]; // title boxes of the two charts
+  let top = gridRow(
+    cursor,
+    CHART_MARGIN,
+    start,
+    [114, 139, 139],
+    [{ text: "", fill: GRID_HEAD }, { text: "Tropical: 12 signs", align: "center", color: HIGHLIGHT, fill: goldTint }, { text: "True Sky: 13 signs", align: "center", color: cyan, fill: cyanTint }],
+    { height, size: 11.5 }
+  );
+  const head = (text, fill, align) => ({ text, fill, align, size: 10 });
+  top = gridRow(cursor, CHART_MARGIN, top, widths, [head("Point", GRID_HEAD), head("Sign", goldTint), head("House", goldTint, "center"), head("Sign", cyanTint), head("House", cyanTint, "center")], { height });
   points.forEach((p, i) => {
-    const color = colorForPoint(p.key);
-    const was = colorForSign(p.tropical.sign);
-    const now = colorForSign(p.trueSky.constellation);
-    const y = cursor.y;
-    cursor.coloredRow(
-      [
-        "",
-        { text: p.name, color, bold: true },
-        "",
-        { text: `${p.tropical.sign} ${Math.floor(p.tropical.degree)}\u00b0`, color: was, bold: true },
-        { text: house12(p), color: colorForHouse(house12(p)), bold: true },
-        "",
-        { text: `${p.trueSky.constellation} ${Math.floor(p.trueSky.degree)}\u00b0`, color: now, bold: true },
-        { text: p.house, color: colorForHouse(p.house), bold: true },
-      ],
+    const [was, now] = [p.tropical.sign, p.trueSky.constellation];
+    top = gridRow(
+      cursor,
+      CHART_MARGIN,
+      top,
       widths,
-      { band: i % 2 === 0, size, rowHeight }
+      [
+        { glyph: pointGlyph(p.key), text: p.name, color: colorForPoint(p.key) },
+        { glyph: SIGN_GLYPH[was], text: `${was} ${Math.floor(p.tropical.degree)}\u00b0`, color: colorForSign(was) },
+        { text: house12(p), align: "center", color: colorForHouse(house12(p)) },
+        { glyph: SIGN_GLYPH[now], text: `${now} ${Math.floor(p.trueSky.degree)}\u00b0`, color: colorForSign(now) },
+        { text: p.house, align: "center", color: colorForHouse(p.house) },
+      ],
+      { height, size: 10.5, fill: i % 2 ? BOX_BG : PAGE_BG, glyphScale: 0.11 }
     );
-    const after = cursor.y;
-    cursor.y = y;
-    if (POINT_GLYPH[p.key]) symbol(POINT_GLYPH[p.key], 0, color, 0.12);
-    else if (p.key === "Ascendant" || p.key === "MC") label(p.key === "MC" ? "Mc" : "As", 0, y, color, 9.5);
-    symbol(SIGN_GLYPH[p.tropical.sign], 2, was, 0.11);
-    symbol(SIGN_GLYPH[p.trueSky.constellation], 5, now, 0.11);
-    cursor.y = after;
   });
-  cursor.leftEdge = null;
-  cursor.y -= 8;
+  // a heavier line keeps the two charts apart
+  [114, 253].forEach((dx) => cursor.page.drawLine({ start: { x: CHART_MARGIN + dx, y: start }, end: { x: CHART_MARGIN + dx, y: top }, thickness: 2, color: MAGENTA }));
+  cursor.y = top - 24;
 }
 
 function drawDisclaimer(cursor) {
