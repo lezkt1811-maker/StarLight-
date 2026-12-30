@@ -3,6 +3,9 @@ import fontkit from "@pdf-lib/fontkit";
 import { SANS_REGULAR_TTF_BASE64, SANS_BOLD_TTF_BASE64 } from "./fonts.js";
 import { deriveChartFacts, describeOccupants, describeStelliums } from "./facts.js";
 import { LOGO_BADGE_PNG_BASE64 } from "./logo.js";
+import { POINT_GLYPH, SIGN_GLYPH } from "./glyphs.js";
+import { wheelTargets } from "./wheelmap.js";
+import { drawBigWheel } from "./bigwheel.js";
 
 const PAGE_SIZE = [420, 860]; // phone-shaped portrait page (about the shape of a phone screen): type reads large with no side-scrolling
 const MARGIN = 36; // side and bottom margin
@@ -21,7 +24,7 @@ const RULE_LIGHT = rgb(0.5, 0.32, 0.68); // mid-violet border, visible against t
 const GOLD_BRIGHT = rgb(1.0, 0.84, 0.25); // bright metallic gold — border stars/sparkles
 const GOLD_SOFT = rgb(0.86, 0.68, 0.32); // deeper champagne gold — border stars/sparkles, alternates with GOLD_BRIGHT
 const HIGHLIGHT = rgb(1.0, 0.82, 0.45); // warm gold — bolded in-text keywords, echoes the star border
-const RX_RED = rgb(1.0, 0.42, 0.42); // retrograde marker — matches the site's "Rx" flag color
+const RX_RED = rgb(1, 0, 0); // retrograde marker -- true red, like Venus and house 3
 
 /* Same per-planet/point color key the live site uses for the chart wheel, the
    placements table, and the aspects list (PLANET_COLOR in index.html) -- kept
@@ -107,6 +110,25 @@ function readable(c) {
 }
 function colorForPoint(key) {
   return readable(PLANET_COLOR[key] || INK);
+}
+/* The 13 house colors on the chart wheel's outer ring (HCOL in index.html), house 1 first. */
+const HOUSE_COLOR = [
+  rgb(1, 0.169, 0.839), // 1
+  rgb(1, 0.478, 0), // 2
+  rgb(1, 0, 0), // 3
+  rgb(0, 1, 0), // 4
+  rgb(0, 0.357, 1), // 5
+  rgb(0.486, 0.302, 1), // 6
+  rgb(1, 0.902, 0), // 7
+  rgb(1, 0.478, 0), // 8
+  rgb(1, 0, 0), // 9
+  rgb(0, 1, 0), // 10
+  rgb(0, 0.357, 1), // 11
+  rgb(0.486, 0.302, 1), // 12
+  rgb(1, 0.902, 0), // 13
+];
+function colorForHouse(house) {
+  return readable(HOUSE_COLOR[Number(house) - 1] || INK);
 }
 function colorForSign(name) {
   return readable(SIGN_COLOR[name] || MUTED);
@@ -294,6 +316,7 @@ class Cursor {
     this.page.drawRectangle({ x: half, y, width: half, height: bandHeight, color: MAGENTA });
   }
   get x() {
+    if (this.leftEdge != null) return this.leftEdge;
     return MARGIN + (this.inset || 0);
   }
   get width() {
@@ -573,7 +596,7 @@ class Cursor {
      cell still works and falls back to opts.bold/MUTED, same as row()). */
   coloredRow(cells, widths, opts = {}) {
     const size = opts.size || 13;
-    const rowHeight = size + 10;
+    const rowHeight = opts.rowHeight || size + 10;
     this.ensureSpace(rowHeight);
     if (opts.band) {
       const tableWidth = widths.reduce((a, b) => a + b, 0);
@@ -803,18 +826,10 @@ export async function buildReadingPdf(payload, interpretation) {
   cursor.newPage();
   const tocPage = cursor.page;
 
-  if (payload.wheelImagePNG) {
-    try {
-      await drawWheelImage(doc, cursor, payload);
-    } catch (e) {
-      console.error("Could not embed wheel image", e.message);
-    }
-  }
-
-  // Right under the wheel, same as the free chart page itself: the full
-  // color-coded placements table and major-aspects list, not just the wheel
-  // image on its own with no supporting data anywhere near it.
-  drawPlacementsTable(cursor, payload);
+  drawFullWheelPage(cursor, payload);
+  // The wheel with a name and arrow for every symbol, and the planet list under
+  // it, all on one page; the aspects follow on their own page.
+  await drawChartPage(doc, cursor, payload);
   drawAspectsTable(cursor, payload);
 
   cursor.sectionBreak();
@@ -951,6 +966,8 @@ export async function buildReadingPdf(payload, interpretation) {
     cursor.sectionText(sections.aspectPatterns);
   });
 
+  // starts on a fresh page so the whole comparison table is seen at once
+  if (PAGE_SIZE[1] - TOP_MARGIN - cursor.y > 1) cursor.newPage();
   cursor.card(() => {
     cursor.heading("Tropical vs. True Sky", 18, { kicker: "SECTION 22" });
     drawTropicalComparisonTable(cursor, payload);
@@ -1124,43 +1141,6 @@ function drawCoverLogoBadge(page, logoImage) {
   page.drawImage(logoImage, { x, y, width: LOGO_BADGE_SIZE, height: LOGO_BADGE_SIZE });
 }
 
-async function drawWheelImage(doc, cursor, payload) {
-  const base64 = payload.wheelImagePNG.split(",").pop();
-  const bytes = base64ToBytes(base64);
-  const png = await doc.embedPng(bytes);
-  cursor.newPage();
-  cursor.heading("Your Natal Wheel");
-  const maxWidth = PAGE_SIZE[0] - MARGIN * 2;
-  const keyHeight = 3 * 20 + 24;
-  const maxHeight = cursor.y - MARGIN - keyHeight;
-  const scale = Math.min(maxWidth / png.width, maxHeight / png.height, 1);
-  const w = png.width * scale;
-  const h = png.height * scale;
-  cursor.page.drawImage(png, { x: MARGIN + (maxWidth - w) / 2, y: cursor.y - h, width: w, height: h });
-  cursor.y -= h + 24;
-  drawWheelKey(cursor, payload);
-}
-
-/* Compact 3-line key under the wheel: angles, retrograde marker, stelliums. */
-function drawWheelKey(cursor, payload) {
-  const facts = deriveChartFacts(payload);
-  const where = (facts.stelliums || []).map((st) => st.location);
-  const lines = [
-    ["Angles:", "As = Ascendant (rising), Mc = Midheaven"],
-    ["Retrograde:", "R or Rx next to a degree"],
-    ["Stelliums:", where.length ? where.join(", ") : "none in this chart"],
-  ];
-  const size = 12;
-  lines.forEach(([label, text]) => {
-    cursor.page.drawText(label, { x: cursor.x, y: cursor.y, size, font: cursor.boldFont, color: HIGHLIGHT });
-    const lw = cursor.boldFont.widthOfTextAtSize(label + " ", size);
-    let t = text;
-    while (t.length > 4 && cursor.font.widthOfTextAtSize(t, size) > cursor.width - lw) t = t.slice(0, -2).replace(/[ ,]+$/, "") + "…";
-    cursor.page.drawText(t, { x: cursor.x + lw, y: cursor.y, size, font: cursor.font, color: INK });
-    cursor.y -= 20;
-  });
-}
-
 /* A bold "data chip" line before a planet section's prose -- sign, degree,
    house, retrograde, and now every aspect involving that point with its
    orb, e.g. "Mercury in Ophiuchus at 14° in House 5 (conjunct Sun, orb
@@ -1200,35 +1180,188 @@ function buildPointColorByName(payload) {
   return map;
 }
 
-/* Mirrors the color-coded placements table shown directly under the free
-   chart wheel on the site itself: each point's name in its own planet
-   color, its true-sky and tropical sign/constellation in that sign's color,
-   and retrograde flagged in red -- not the plain monochrome table this used
-   to be. */
-/* "Your Planets" -- the simple list first, like the planet list on the site:
-   big type, only what you need to read a placement (point, true-sky sign,
-   degree, house, Rx). The tropical comparison is left for the 12 vs 13
-   section later in the reading. Always starts on its own page. */
-function drawPlacementsTable(cursor, payload) {
-  const size = 15;
-  const points = payload.points || [];
+const CHART_MARGIN = 14; // this one page runs wider than the rest so the wheel and list both fit
+
+/* The wheel alone on its own page, as wide as the page, drawn as shapes so it
+   stays sharp when zoomed in. The customer's name and birth details sit big at the top. */
+function drawFullWheelPage(cursor, payload) {
   cursor.newPage();
-  cursor.heading("Your Planets", 20);
-  const widths = [146, 100, 42, 42, 18];
-  cursor.row(["Point", "Sign", "Deg", "House", ""], widths, { bold: true, size: 14 });
+  const page = cursor.page;
+  const W = PAGE_SIZE[0] - 4;
+  const roof = PAGE_SIZE[1] - 38;
+  page.drawRectangle({ x: 0, y: 0, width: PAGE_SIZE[0], height: roof, color: rgb(0, 0, 0) });
+  cursor.label = "Your Chart";
+  cursor.pageLabels[cursor.pageLabels.length - 1] = "Your Chart";
+  (cursor.toc = cursor.toc || []).push({ title: "Your Chart", kicker: "", page, pageIndex: cursor.pageLabels.length - 1, y: roof });
+
+  const who = payload.customer || {};
+  const center = (value, y, biggest, font, color) => {
+    const text = String(value);
+    let size = biggest;
+    while (size > 9 && font.widthOfTextAtSize(text, size) > PAGE_SIZE[0] - 36) size -= 0.5;
+    page.drawText(text, { x: (PAGE_SIZE[0] - font.widthOfTextAtSize(text, size)) / 2, y, size, font, color });
+  };
+  const [year, month, date] = String(who.birthDate || "").split("-").map(Number);
+  const day = date ? `${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][month - 1]} ${date}, ${year}` : "";
+  const [hour, minute] = String(who.birthTime24h || "").split(":");
+  const time = minute ? `${Number(hour) % 12 || 12}:${minute} ${Number(hour) < 12 ? "AM" : "PM"}` : "";
+  center(who.name || "Your Chart", roof - 44, 34, cursor.boldFont, INK);
+  center([day, time].filter(Boolean).join(" at ") || " ", roof - 74, 18, cursor.font, HIGHLIGHT);
+  center(who.birthLocation || " ", roof - 99, 18, cursor.font, HIGHLIGHT);
+
+  const room = roof - 112 - 34;
+  try {
+    drawBigWheel(page, { x: 2, top: 34 + room - (room - W * 1.05) * 0.35, W, payload, font: cursor.boldFont, colors: { house: HOUSE_COLOR, sign: SIGN_COLOR, point: PLANET_COLOR, aspect: ASPECT_COLOR } });
+  } catch (e) {
+    console.error("Could not draw the full-size wheel", e.message);
+  }
+}
+
+/* One page: the customer's wheel, a name beside it for every planet and point
+   with an arrow to its symbol, and the planet list underneath. */
+async function drawChartPage(doc, cursor, payload) {
+  cursor.newPage();
+  cursor.heading("Your Chart and Planets", 20);
+  let png = null;
+  if (payload.wheelImagePNG) {
+    try {
+      png = await doc.embedPng(base64ToBytes(payload.wheelImagePNG.split(",").pop()));
+    } catch (e) {
+      console.error("Could not embed wheel image", e.message);
+    }
+  }
+  if (png) {
+    cursor.y += 6;
+    cursor.page.drawText("Follow each arrow to find that planet on your wheel.", { x: cursor.x, y: cursor.y, size: 11, font: cursor.font, color: MUTED });
+    cursor.y -= 10;
+    try {
+      drawLabeledWheel(cursor, payload, png);
+    } catch (e) {
+      console.error("Could not label the wheel", e.message);
+    }
+  }
+  drawPlacementsTable(cursor, payload);
+}
+
+function drawLabeledWheel(cursor, payload, png) {
+  const page = cursor.page;
+  const full = PAGE_SIZE[0] - CHART_MARGIN * 2;
+  const w = Math.min(276, (300 * png.width) / png.height);
+  const h = (png.height * w) / png.width;
+  const left = CHART_MARGIN + (full - w) / 2;
+  const top = cursor.y;
+  page.drawRectangle({ x: CHART_MARGIN, y: top - h, width: full, height: h, color: rgb(0, 0, 0) });
+  page.drawImage(png, { x: left, y: top - h, width: w, height: h });
+  // the wheel's small corner text (name, city, date) is already on the cover; hide it so arrows stay clear
+  const who = payload.customer || {};
+  const corner = 0.03 + 0.0085 * Math.max(16, String(who.name || "").length, String(who.birthLocation || "").length);
+  page.drawRectangle({ x: left, y: top - 0.064 * w, width: Math.min(0.4, corner) * w, height: 0.064 * w, color: rgb(0, 0, 0) });
+  cursor.y = top - h - 20;
+
+  const size = 9;
+  const line = 10;
+  const font = cursor.boldFont;
+  const targets = wheelTargets(payload.points || []).map((t) => {
+    const words = t.name.split(" ");
+    const tx = left + t.x * w;
+    let lines = words.length < 2 ? [t.name] : [words.slice(0, -1).join(" "), words[words.length - 1]];
+    // a symbol near the edge leaves little room for its arrow: one word per line
+    const room = t.side < 0 ? tx - CHART_MARGIN : CHART_MARGIN + full - tx;
+    if (Math.max(...lines.map((l) => font.widthOfTextAtSize(l, size))) + 18 > room) lines = words;
+    return { ...t, lines, tall: lines.length * line + 3, tx, ty: top - t.y * w };
+  });
+  for (const side of [-1, 1]) {
+    // top to bottom in the same order as the symbols, so arrows never cross
+    const list = targets.filter((t) => t.side === side).sort((a, b) => b.ty - a.ty);
+    let ceiling = top - 4;
+    list.forEach((t) => {
+      t.cy = Math.min(t.ty, ceiling - t.tall / 2);
+      ceiling = t.cy - t.tall / 2;
+    });
+    let floor = top - h + 4;
+    [...list].reverse().forEach((t) => {
+      t.cy = Math.max(t.cy, floor + t.tall / 2);
+      floor = t.cy + t.tall / 2;
+    });
+    list.forEach((t) => {
+      const color = colorForPoint(t.key);
+      const edge = side < 0 ? CHART_MARGIN + 3 : CHART_MARGIN + full - 3;
+      const widest = Math.max(...t.lines.map((l) => font.widthOfTextAtSize(l, size)));
+      t.lines.forEach((l, n) => {
+        const x = side < 0 ? edge : edge - font.widthOfTextAtSize(l, size);
+        page.drawText(l, { x, y: t.cy + ((t.lines.length - 1) * line) / 2 - n * line - size * 0.36, size, font, color });
+      });
+      const from = { x: edge - side * (widest + 3), y: t.cy };
+      const dx = t.tx - from.x;
+      const dy = t.ty - from.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const [ux, uy] = [dx / len, dy / len];
+      const base = { x: t.tx - ux * 4, y: t.ty - uy * 4 };
+      page.drawLine({ start: from, end: base, thickness: 0.45, color });
+      // arrowhead (SVG y runs down)
+      page.drawSvgPath(`M${ux * 4} ${-uy * 4}L${-uy * 1.8} ${-ux * 1.8}L${uy * 1.8} ${ux * 1.8}Z`, { x: base.x, y: base.y, color });
+    });
+  }
+}
+
+const GRID_LINE = rgb(0.46, 0.33, 0.66); // the lines between the boxes of a table
+const GRID_HEAD = rgb(0.2, 0.09, 0.33); // title boxes
+
+/* One row of boxes, its top edge at `top`. A cell is { text, glyph, color, align, bold, size }. */
+function gridRow(cursor, x, top, widths, cells, { height, size = 12, fill, glyphScale = 0.12 }) {
+  const page = cursor.page;
+  const mid = top - height / 2;
+  cells.forEach((cell, n) => {
+    const w = widths[n];
+    page.drawRectangle({ x, y: top - height, width: w, height, color: cell.fill || fill, borderColor: GRID_LINE, borderWidth: 0.8 });
+    const s = cell.size || size;
+    const font = cell.bold === false ? cursor.font : cursor.boldFont;
+    const text = String(cell.text ?? "");
+    let at = x + 5;
+    if (cell.glyph) {
+      if (cell.glyph.length <= 2) page.drawText(cell.glyph, { x: at - 1, y: mid - s * 0.3, size: s * 0.8, font, color: cell.color });
+      else page.drawSvgPath(cell.glyph, { x: at + 6, y: mid, scale: glyphScale, color: cell.color });
+      at += 16;
+    } else if (cell.align === "center") at = x + (w - font.widthOfTextAtSize(text, s)) / 2;
+    if (text) page.drawText(text, { x: at, y: mid - s * 0.36, size: s, font, color: cell.color || INK });
+    x += w;
+  });
+  return top - height;
+}
+const pointGlyph = (key) => POINT_GLYPH[key] || (key === "Ascendant" ? "As" : key === "MC" ? "Mc" : "");
+
+/* The planet list: symbol, name, sign, degree, house (in the wheel's house
+   colors) and a red Rx under "Retrograde". */
+// 31.99 -> 31°59' -- cut, not rounded, like the table on the site
+function degreeMinutes(value) {
+  const minutes = Math.floor(Number(value) * 60 + 1e-6);
+  return `${Math.floor(minutes / 60)}\u00b0${String(minutes % 60).padStart(2, "0")}'`;
+}
+function drawPlacementsTable(cursor, payload) {
+  const points = payload.points || [];
+  const widths = [135, 103, 47, 43, 64];
+  let top = cursor.y + 12;
+  const height = Math.max(16, Math.min(24, (top - MARGIN + 4) / (points.length + 1)));
+  const head = (text, align) => ({ text, align, size: 10.5 });
+  top = gridRow(cursor, CHART_MARGIN, top, widths, [head("Point"), head("Sign"), head("Degree", "center"), head("House", "center"), head("Retrograde", "center")], { height, fill: GRID_HEAD });
   points.forEach((p, i) => {
-    cursor.coloredRow(
-      [
-        { text: p.name, color: colorForPoint(p.key), bold: true },
-        { text: p.trueSky.constellation, color: colorForSign(p.trueSky.constellation), bold: true },
-        { text: `${Math.floor(p.trueSky.degree)}\u00b0`, color: INK },
-        { text: p.house, color: INK },
-        { text: p.retrograde ? "Rx" : "", color: RX_RED, bold: true },
-      ],
+    const sign = p.trueSky.constellation;
+    top = gridRow(
+      cursor,
+      CHART_MARGIN,
+      top,
       widths,
-      { band: i % 2 === 1, size }
+      [
+        { glyph: pointGlyph(p.key), text: p.name, color: colorForPoint(p.key) },
+        { glyph: SIGN_GLYPH[sign], text: sign, color: colorForSign(sign) },
+        { text: degreeMinutes(p.trueSky.degree), align: "center", bold: false },
+        { text: p.house, align: "center", color: colorForHouse(p.house) },
+        { text: p.retrograde ? "Rx" : "", align: "center", color: RX_RED },
+      ],
+      { height, size: 12.5, fill: i % 2 ? BOX_BG : PAGE_BG, glyphScale: 0.128 }
     );
   });
+  cursor.y = top - 22;
 }
 
 function drawAllHousesTable(cursor, facts) {
@@ -1245,56 +1378,107 @@ function drawAllHousesTable(cursor, facts) {
   cursor.repeatHeader = null;
 }
 
-/* Mirrors the "✦ MAJOR ASPECTS ✦" list shown directly under the placements
-   table on the site itself: each point in its own planet color, the aspect
-   name in that aspect's color (pink for conjunction/opposition, cyan for
-   trine, etc.) -- not a plain monochrome table. */
+// Same order as the aspects list on the site; any other type goes after these.
+const ASPECT_ORDER = ["Conjunction", "Opposition", "Trine", "Sextile", "Square", "Quincunx"];
+
+/* Grouped by aspect, like the "MAJOR ASPECTS" list on the site: all the
+   conjunctions, then oppositions, trines, sextiles and squares, each under its
+   own title in that aspect's color, closest orb first. */
 function drawAspectsTable(cursor, payload) {
-  // Same full-width, color-coded table style as the Placements Reference above.
-  const size = 13;
-  cursor.spacer(14);
-  cursor.ensureSpace(20 + 30 + 4 * (size + 10));
+  const groups = new Map();
+  (payload.aspects || []).forEach((a) => groups.set(a.aspect, [...(groups.get(a.aspect) || []), a]));
+  const rank = (name) => (ASPECT_ORDER.includes(name) ? ASPECT_ORDER.indexOf(name) : ASPECT_ORDER.length);
+  const types = [...groups.keys()].sort((a, b) => rank(a) - rank(b));
+
+  if (!types.length) return;
+
+  // Always its own page, never sharing with the planets. Rows tighten a little
+  // so the whole list fits on that one page; a very long list still continues.
+  cursor.newPage();
   cursor.heading("Your Aspects", 20);
+  const total = (payload.aspects || []).length;
+  const GAP = 8;
   const colorByName = buildPointColorByName(payload);
-  const widths = [118, 80, 120, 30];
-  const header = () => cursor.row(["Point 1", "Aspect", "Point 2", "Orb"], widths, { bold: true, size: 13 });
-  header();
-  // when the list continues onto a new page, repeat the title and column labels there
-  cursor.repeatHeader = () => {
-    cursor.heading("Your Aspects \u2013 continued", 16, { toc: false });
-    header();
+  const keyByName = Object.fromEntries((payload.points || []).map((p) => [p.name, p.key]));
+  const widths = [148, 148, 52];
+  let top = cursor.y + 12;
+  const height = Math.max(17, Math.min(24, (top - MARGIN + 4 - (types.length - 1) * GAP) / (total + types.length)));
+  const size = height >= 20 ? 12.5 : 12;
+  const title = (type, more) => {
+    const text = `${type === "Quincunx" ? "Quincunxes" : `${type}s`}${more ? ", continued" : ""}`;
+    top = gridRow(cursor, cursor.x, top, [296, 52], [{ text, color: colorForAspect(type), size: 13.5 }, { text: "Orb", align: "center", size: 10.5 }], { height, fill: GRID_HEAD });
   };
-  (payload.aspects || []).forEach((a, i) => {
-    cursor.coloredRow(
-      [
-        { text: a.point1, color: colorByName[a.point1] || INK, bold: true },
-        { text: a.aspect, color: colorForAspect(a.aspect), bold: true },
-        { text: a.point2, color: colorByName[a.point2] || INK, bold: true },
-        { text: `${a.orb}\u00b0` },
-      ],
-      widths,
-      { band: i % 2 === 1, size }
-    );
+  const nextPage = () => {
+    cursor.newPage();
+    cursor.heading("Your Aspects \u2013 continued", 16, { toc: false });
+    top = cursor.y + 12;
+  };
+  types.forEach((type, n) => {
+    const list = groups.get(type).sort((a, b) => Number(a.orb) - Number(b.orb));
+    if (n) top -= GAP;
+    if (top - Math.min(3, list.length + 1) * height < MARGIN - 6) nextPage(); // a title never sits alone at the bottom
+    title(type);
+    list.forEach((a, i) => {
+      if (top - height < MARGIN - 6) {
+        nextPage();
+        title(type, true);
+      }
+      const point = (name) => ({ glyph: pointGlyph(keyByName[name]), text: name, color: colorByName[name] || INK });
+      top = gridRow(cursor, cursor.x, top, widths, [point(a.point1), point(a.point2), { text: `${a.orb}\u00b0`, align: "center", bold: false }], { height, size, fill: i % 2 ? BOX_BG : PAGE_BG });
+    });
   });
-  cursor.repeatHeader = null;
+  cursor.y = top - 22;
 }
 
+/* Side by side, with the symbols and colors from the wheel: each point's sign
+   and house on a usual 12-sign, 12-house chart, then in the true sky with 13.
+   The 12 houses are equal 30-degree houses from the Ascendant, the same as the
+   12 vs 13 comparison on the site (sc13CompareTropicalHouseOfCW in compare.js). */
 function drawTropicalComparisonTable(cursor, payload) {
-  cursor.spacer(6);
-  const widths = [102, 88, 88, 42];
-  // keep the header with at least a few rows; the rest may continue
-  cursor.ensureSpace(5 * 23);
-  const header = () => cursor.row(["Point", "Tropical", "True Sky", "Changed"], widths, { bold: true, size: 12.5 });
-  header();
-  cursor.repeatHeader = header; // column labels repeat if the table continues
-  (payload.tropicalComparison || []).forEach((c, i) => {
-    cursor.row(
-      [c.point, `${c.tropicalSign} ${Math.floor(c.tropicalDegree)}°`, `${c.trueSkyConstellation} ${Math.floor(c.trueSkyDegree)}°`, c.changedSign ? "Yes" : ""],
+  const points = payload.points || [];
+  const asc = points.find((p) => p.key === "Ascendant");
+  const house12 = (p) => (asc ? Math.floor(((((p.longitude - asc.longitude) % 360) + 360) % 360) / 30) + 1 : "");
+  const signs = points.filter((p) => p.trueSky.constellation !== p.tropical.sign).length;
+  const houses = asc ? points.filter((p) => house12(p) !== Number(p.house)).length : 0;
+  cursor.boldDataLine(`Changed: ${signs} of ${points.length} signs${asc ? `, ${houses} of ${points.length} houses` : ""}`);
+  const height = 22;
+  cursor.ensureSpace((points.length + 2) * height + 10);
+
+  // boxes run wider than the card so both charts fit side by side
+  const widths = [114, 103, 36, 103, 36];
+  const start = cursor.y + 10;
+  const cyan = readable(rgb(0, 0.941, 1));
+  const [goldTint, cyanTint] = [rgb(0.25, 0.17, 0.12), rgb(0.03, 0.19, 0.25)]; // title boxes of the two charts
+  let top = gridRow(
+    cursor,
+    CHART_MARGIN,
+    start,
+    [114, 139, 139],
+    [{ text: "", fill: GRID_HEAD }, { text: "Tropical: 12 signs", align: "center", color: HIGHLIGHT, fill: goldTint }, { text: "True Sky: 13 signs", align: "center", color: cyan, fill: cyanTint }],
+    { height, size: 11.5 }
+  );
+  const head = (text, fill, align) => ({ text, fill, align, size: 10 });
+  top = gridRow(cursor, CHART_MARGIN, top, widths, [head("Point", GRID_HEAD), head("Sign", goldTint), head("House", goldTint, "center"), head("Sign", cyanTint), head("House", cyanTint, "center")], { height });
+  points.forEach((p, i) => {
+    const [was, now] = [p.tropical.sign, p.trueSky.constellation];
+    top = gridRow(
+      cursor,
+      CHART_MARGIN,
+      top,
       widths,
-      { band: i % 2 === 1, size: 12.5 }
+      [
+        { glyph: pointGlyph(p.key), text: p.name, color: colorForPoint(p.key) },
+        { glyph: SIGN_GLYPH[was], text: `${was} ${Math.floor(p.tropical.degree)}\u00b0`, color: colorForSign(was) },
+        { text: house12(p), align: "center", color: colorForHouse(house12(p)) },
+        { glyph: SIGN_GLYPH[now], text: `${now} ${Math.floor(p.trueSky.degree)}\u00b0`, color: colorForSign(now) },
+        { text: p.house, align: "center", color: colorForHouse(p.house) },
+      ],
+      { height, size: 10.5, fill: i % 2 ? BOX_BG : PAGE_BG, glyphScale: 0.11 }
     );
   });
-  cursor.repeatHeader = null;
+  // a heavier line keeps the two charts apart
+  [114, 253].forEach((dx) => cursor.page.drawLine({ start: { x: CHART_MARGIN + dx, y: start }, end: { x: CHART_MARGIN + dx, y: top }, thickness: 2, color: MAGENTA }));
+  cursor.y = top - 24;
 }
 
 function drawDisclaimer(cursor) {
