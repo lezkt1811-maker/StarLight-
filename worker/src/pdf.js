@@ -964,6 +964,8 @@ export async function buildReadingPdf(payload, interpretation) {
     cursor.sectionText(sections.aspectPatterns);
   });
 
+  // starts on a fresh page so the whole comparison table is seen at once
+  if (PAGE_SIZE[1] - TOP_MARGIN - cursor.y > 1) cursor.newPage();
   cursor.card(() => {
     cursor.heading("Tropical vs. True Sky", 18, { kicker: "SECTION 22" });
     drawTropicalComparisonTable(cursor, payload);
@@ -1378,22 +1380,66 @@ function drawAspectsTable(cursor, payload) {
   cursor.repeatHeader = null;
 }
 
+/* Side by side, with the symbols and colors from the wheel: each point's sign
+   and house on a usual 12-sign, 12-house chart, then in the true sky with 13.
+   The 12 houses are equal 30-degree houses from the Ascendant, the same as the
+   12 vs 13 comparison on the site (sc13CompareTropicalHouseOfCW in compare.js). */
 function drawTropicalComparisonTable(cursor, payload) {
-  cursor.spacer(6);
-  const widths = [102, 88, 88, 42];
-  // keep the header with at least a few rows; the rest may continue
-  cursor.ensureSpace(5 * 23);
-  const header = () => cursor.row(["Point", "Tropical", "True Sky", "Changed"], widths, { bold: true, size: 12.5 });
-  header();
-  cursor.repeatHeader = header; // column labels repeat if the table continues
-  (payload.tropicalComparison || []).forEach((c, i) => {
-    cursor.row(
-      [c.point, `${c.tropicalSign} ${Math.floor(c.tropicalDegree)}°`, `${c.trueSkyConstellation} ${Math.floor(c.trueSkyDegree)}°`, c.changedSign ? "Yes" : ""],
+  const points = payload.points || [];
+  const asc = points.find((p) => p.key === "Ascendant");
+  const house12 = (p) => (asc ? Math.floor(((((p.longitude - asc.longitude) % 360) + 360) % 360) / 30) + 1 : "");
+  const size = 11;
+  const rowHeight = 22;
+  const widths = [17, 95, 15, 87, 36, 15, 87, 28];
+  const full = PAGE_SIZE[0] - CHART_MARGIN * 2;
+  const signs = points.filter((p) => p.trueSky.constellation !== p.tropical.sign).length;
+  const houses = asc ? points.filter((p) => house12(p) !== Number(p.house)).length : 0;
+  cursor.boldDataLine(`Changed: ${signs} of ${points.length} signs${asc ? `, ${houses} of ${points.length} houses` : ""}`);
+  cursor.ensureSpace((points.length + 2) * rowHeight + 24);
+
+  // this table runs wider than the card so both charts fit side by side
+  const top = cursor.y + 8;
+  const height = (points.length + 2) * rowHeight + 10;
+  cursor.page.drawRectangle({ x: CHART_MARGIN, y: top - height, width: full, height, color: PAGE_BG, borderColor: RULE_LIGHT, borderWidth: 0.6 });
+  cursor.leftEdge = CHART_MARGIN + 6;
+  const colX = (n) => cursor.x + widths.slice(0, n).reduce((a, b) => a + b, 0);
+  cursor.y -= 8;
+  const label = (text, n, y, color, s = 11.5) => cursor.page.drawText(text, { x: colX(n), y, size: s, font: cursor.boldFont, color });
+  label("Tropical: 12 signs", 2, cursor.y, HIGHLIGHT);
+  label("True Sky: 13 signs", 5, cursor.y, readable(rgb(0, 0.941, 1)));
+  cursor.y -= rowHeight - 4;
+  [["Point", 1], ["Sign", 2], ["House", 4], ["Sign", 5], ["House", 7]].forEach(([text, n]) => label(text, n, cursor.y, INK, 10));
+  cursor.y -= rowHeight;
+  const symbol = (path, n, color, scale) => path && cursor.page.drawSvgPath(path, { x: colX(n) + 6, y: cursor.y + size * 0.36, scale, color });
+  points.forEach((p, i) => {
+    const color = colorForPoint(p.key);
+    const was = colorForSign(p.tropical.sign);
+    const now = colorForSign(p.trueSky.constellation);
+    const y = cursor.y;
+    cursor.coloredRow(
+      [
+        "",
+        { text: p.name, color, bold: true },
+        "",
+        { text: `${p.tropical.sign} ${Math.floor(p.tropical.degree)}\u00b0`, color: was, bold: true },
+        { text: house12(p), color: colorForHouse(house12(p)), bold: true },
+        "",
+        { text: `${p.trueSky.constellation} ${Math.floor(p.trueSky.degree)}\u00b0`, color: now, bold: true },
+        { text: p.house, color: colorForHouse(p.house), bold: true },
+      ],
       widths,
-      { band: i % 2 === 1, size: 12.5 }
+      { band: i % 2 === 0, size, rowHeight }
     );
+    const after = cursor.y;
+    cursor.y = y;
+    if (POINT_GLYPH[p.key]) symbol(POINT_GLYPH[p.key], 0, color, 0.12);
+    else if (p.key === "Ascendant" || p.key === "MC") label(p.key === "MC" ? "Mc" : "As", 0, y, color, 9.5);
+    symbol(SIGN_GLYPH[p.tropical.sign], 2, was, 0.11);
+    symbol(SIGN_GLYPH[p.trueSky.constellation], 5, now, 0.11);
+    cursor.y = after;
   });
-  cursor.repeatHeader = null;
+  cursor.leftEdge = null;
+  cursor.y -= 8;
 }
 
 function drawDisclaimer(cursor) {
