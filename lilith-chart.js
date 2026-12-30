@@ -25,7 +25,9 @@
   async function make(b){
     if(!/^(19|20)\d\d-\d\d-\d\d$/.test(b.date) || !/^(\d\d:\d\d)?$/.test(b.time) || !isFinite(b.lat) || !isFinite(b.lon)) throw new Error("Check the birth date, time and city.");
     for(var i = 0; i < 40 && !window.Astronomy; i++) await wait(250);
-    var zone = await zoneOf(+b.lat, +b.lon);
+    var zone = "";
+    try{ if(b.zone){ new Intl.DateTimeFormat("en-US", {timeZone:b.zone}); zone = b.zone; } }catch(e){}
+    zone = zone || await zoneOf(+b.lat, +b.lon);
     clearAll();
     setDateUI(b.date);
     setTimeUI(b.time);
