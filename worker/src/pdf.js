@@ -3,6 +3,8 @@ import fontkit from "@pdf-lib/fontkit";
 import { SANS_REGULAR_TTF_BASE64, SANS_BOLD_TTF_BASE64 } from "./fonts.js";
 import { deriveChartFacts, describeOccupants, describeStelliums } from "./facts.js";
 import { LOGO_BADGE_PNG_BASE64 } from "./logo.js";
+import { POINT_GLYPH, SIGN_GLYPH } from "./glyphs.js";
+import { wheelTargets } from "./wheelmap.js";
 
 const PAGE_SIZE = [420, 860]; // phone-shaped portrait page (about the shape of a phone screen): type reads large with no side-scrolling
 const MARGIN = 36; // side and bottom margin
@@ -313,6 +315,7 @@ class Cursor {
     this.page.drawRectangle({ x: half, y, width: half, height: bandHeight, color: MAGENTA });
   }
   get x() {
+    if (this.leftEdge != null) return this.leftEdge;
     return MARGIN + (this.inset || 0);
   }
   get width() {
@@ -822,18 +825,9 @@ export async function buildReadingPdf(payload, interpretation) {
   cursor.newPage();
   const tocPage = cursor.page;
 
-  if (payload.wheelImagePNG) {
-    try {
-      await drawWheelImage(doc, cursor, payload);
-    } catch (e) {
-      console.error("Could not embed wheel image", e.message);
-    }
-  }
-
-  // Right under the wheel, same as the free chart page itself: the full
-  // color-coded placements table and major-aspects list, not just the wheel
-  // image on its own with no supporting data anywhere near it.
-  drawPlacementsTable(cursor, payload);
+  // The wheel with a name and arrow for every symbol, and the planet list under
+  // it, all on one page; the aspects follow on their own page.
+  await drawChartPage(doc, cursor, payload);
   drawAspectsTable(cursor, payload);
 
   cursor.sectionBreak();
@@ -1143,43 +1137,6 @@ function drawCoverLogoBadge(page, logoImage) {
   page.drawImage(logoImage, { x, y, width: LOGO_BADGE_SIZE, height: LOGO_BADGE_SIZE });
 }
 
-async function drawWheelImage(doc, cursor, payload) {
-  const base64 = payload.wheelImagePNG.split(",").pop();
-  const bytes = base64ToBytes(base64);
-  const png = await doc.embedPng(bytes);
-  cursor.newPage();
-  cursor.heading("Your Natal Wheel");
-  const maxWidth = PAGE_SIZE[0] - MARGIN * 2;
-  const keyHeight = 3 * 20 + 24;
-  const maxHeight = cursor.y - MARGIN - keyHeight;
-  const scale = Math.min(maxWidth / png.width, maxHeight / png.height, 1);
-  const w = png.width * scale;
-  const h = png.height * scale;
-  cursor.page.drawImage(png, { x: MARGIN + (maxWidth - w) / 2, y: cursor.y - h, width: w, height: h });
-  cursor.y -= h + 24;
-  drawWheelKey(cursor, payload);
-}
-
-/* Compact 3-line key under the wheel: angles, retrograde marker, stelliums. */
-function drawWheelKey(cursor, payload) {
-  const facts = deriveChartFacts(payload);
-  const where = (facts.stelliums || []).map((st) => st.location);
-  const lines = [
-    ["Angles:", "As = Ascendant (rising), Mc = Midheaven"],
-    ["Retrograde:", "R or Rx next to a degree"],
-    ["Stelliums:", where.length ? where.join(", ") : "none in this chart"],
-  ];
-  const size = 12;
-  lines.forEach(([label, text]) => {
-    cursor.page.drawText(label, { x: cursor.x, y: cursor.y, size, font: cursor.boldFont, color: HIGHLIGHT });
-    const lw = cursor.boldFont.widthOfTextAtSize(label + " ", size);
-    let t = text;
-    while (t.length > 4 && cursor.font.widthOfTextAtSize(t, size) > cursor.width - lw) t = t.slice(0, -2).replace(/[ ,]+$/, "") + "…";
-    cursor.page.drawText(t, { x: cursor.x + lw, y: cursor.y, size, font: cursor.font, color: INK });
-    cursor.y -= 20;
-  });
-}
-
 /* A bold "data chip" line before a planet section's prose -- sign, degree,
    house, retrograde, and now every aspect involving that point with its
    orb, e.g. "Mercury in Ophiuchus at 14° in House 5 (conjunct Sun, orb
@@ -1219,35 +1176,133 @@ function buildPointColorByName(payload) {
   return map;
 }
 
-/* Mirrors the color-coded placements table shown directly under the free
-   chart wheel on the site itself: each point's name in its own planet
-   color, its true-sky and tropical sign/constellation in that sign's color,
-   and retrograde flagged in red -- not the plain monochrome table this used
-   to be. */
-/* "Your Planets" -- the simple list first, like the planet list on the site:
-   big type, only what you need to read a placement (point, true-sky sign,
-   degree, house, Rx). The tropical comparison is left for the 12 vs 13
-   section later in the reading. Always starts on its own page. */
-function drawPlacementsTable(cursor, payload) {
-  const size = 13.5;
-  const points = payload.points || [];
+const CHART_MARGIN = 14; // this one page runs wider than the rest so the wheel and list both fit
+
+/* One page: the customer's wheel, a name beside it for every planet and point
+   with an arrow to its symbol, and the planet list underneath. */
+async function drawChartPage(doc, cursor, payload) {
   cursor.newPage();
-  cursor.heading("Your Planets", 20);
-  const widths = [121, 81, 46, 41, 59];
-  cursor.row(["Point", "Sign", "Degree", "House", "Retrograde"], widths, { bold: true, size: 11 });
+  cursor.heading("Your Chart and Planets", 20);
+  let png = null;
+  if (payload.wheelImagePNG) {
+    try {
+      png = await doc.embedPng(base64ToBytes(payload.wheelImagePNG.split(",").pop()));
+    } catch (e) {
+      console.error("Could not embed wheel image", e.message);
+    }
+  }
+  if (png) {
+    cursor.y += 6;
+    cursor.page.drawText("Follow each arrow to find that planet on your wheel.", { x: cursor.x, y: cursor.y, size: 11, font: cursor.font, color: MUTED });
+    cursor.y -= 10;
+    try {
+      drawLabeledWheel(cursor, payload, png);
+    } catch (e) {
+      console.error("Could not label the wheel", e.message);
+    }
+  }
+  drawPlacementsTable(cursor, payload);
+}
+
+function drawLabeledWheel(cursor, payload, png) {
+  const page = cursor.page;
+  const full = PAGE_SIZE[0] - CHART_MARGIN * 2;
+  const w = Math.min(276, (300 * png.width) / png.height);
+  const h = (png.height * w) / png.width;
+  const left = CHART_MARGIN + (full - w) / 2;
+  const top = cursor.y;
+  page.drawRectangle({ x: CHART_MARGIN, y: top - h, width: full, height: h, color: rgb(0, 0, 0) });
+  page.drawImage(png, { x: left, y: top - h, width: w, height: h });
+  // the wheel's small corner text (name, city, date) is already on the cover; hide it so arrows stay clear
+  const who = payload.customer || {};
+  const corner = 0.03 + 0.0085 * Math.max(16, String(who.name || "").length, String(who.birthLocation || "").length);
+  page.drawRectangle({ x: left, y: top - 0.064 * w, width: Math.min(0.4, corner) * w, height: 0.064 * w, color: rgb(0, 0, 0) });
+  cursor.y = top - h - 20;
+
+  const size = 9;
+  const line = 10;
+  const font = cursor.boldFont;
+  const targets = wheelTargets(payload.points || []).map((t) => {
+    const words = t.name.split(" ");
+    const tx = left + t.x * w;
+    let lines = words.length < 2 ? [t.name] : [words.slice(0, -1).join(" "), words[words.length - 1]];
+    // a symbol near the edge leaves little room for its arrow: one word per line
+    const room = t.side < 0 ? tx - CHART_MARGIN : CHART_MARGIN + full - tx;
+    if (Math.max(...lines.map((l) => font.widthOfTextAtSize(l, size))) + 18 > room) lines = words;
+    return { ...t, lines, tall: lines.length * line + 3, tx, ty: top - t.y * w };
+  });
+  for (const side of [-1, 1]) {
+    // top to bottom in the same order as the symbols, so arrows never cross
+    const list = targets.filter((t) => t.side === side).sort((a, b) => b.ty - a.ty);
+    let ceiling = top - 4;
+    list.forEach((t) => {
+      t.cy = Math.min(t.ty, ceiling - t.tall / 2);
+      ceiling = t.cy - t.tall / 2;
+    });
+    let floor = top - h + 4;
+    [...list].reverse().forEach((t) => {
+      t.cy = Math.max(t.cy, floor + t.tall / 2);
+      floor = t.cy + t.tall / 2;
+    });
+    list.forEach((t) => {
+      const color = colorForPoint(t.key);
+      const edge = side < 0 ? CHART_MARGIN + 3 : CHART_MARGIN + full - 3;
+      const widest = Math.max(...t.lines.map((l) => font.widthOfTextAtSize(l, size)));
+      t.lines.forEach((l, n) => {
+        const x = side < 0 ? edge : edge - font.widthOfTextAtSize(l, size);
+        page.drawText(l, { x, y: t.cy + ((t.lines.length - 1) * line) / 2 - n * line - size * 0.36, size, font, color });
+      });
+      const from = { x: edge - side * (widest + 3), y: t.cy };
+      const dx = t.tx - from.x;
+      const dy = t.ty - from.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const [ux, uy] = [dx / len, dy / len];
+      const base = { x: t.tx - ux * 5, y: t.ty - uy * 5 };
+      page.drawLine({ start: from, end: base, thickness: 0.9, color });
+      // arrowhead (SVG y runs down)
+      page.drawSvgPath(`M${ux * 5} ${-uy * 5}L${-uy * 2.6} ${-ux * 2.6}L${uy * 2.6} ${ux * 2.6}Z`, { x: base.x, y: base.y, color });
+    });
+  }
+}
+
+/* The planet list: symbol, name, sign, degree, house (in the wheel's house
+   colors) and a red Rx under "Retrograde". */
+function drawPlacementsTable(cursor, payload) {
+  const size = 13;
+  const points = payload.points || [];
+  cursor.leftEdge = CHART_MARGIN + 6;
+  const widths = [20, 120, 19, 80, 47, 41, 53];
+  const rowHeight = Math.max(16, Math.min(23, (cursor.y - 26 - MARGIN) / points.length));
+  cursor.row(["", "Point", "", "Sign", "Degree", "House", "Retrograde"], widths, { bold: true, size: 10.5 });
+  const symbol = (path, column, color, scale) => {
+    const at = cursor.x + widths.slice(0, column).reduce((a, b) => a + b, 0) + 7;
+    cursor.page.drawSvgPath(path, { x: at, y: cursor.y + size * 0.36, scale, color });
+  };
   points.forEach((p, i) => {
+    const color = colorForPoint(p.key);
+    const signColor = colorForSign(p.trueSky.constellation);
+    const y = cursor.y;
     cursor.coloredRow(
       [
-        { text: p.name, color: colorForPoint(p.key), bold: true },
-        { text: p.trueSky.constellation, color: colorForSign(p.trueSky.constellation), bold: true },
+        "",
+        { text: p.name, color, bold: true },
+        "",
+        { text: p.trueSky.constellation, color: signColor, bold: true },
         { text: `${Math.floor(p.trueSky.degree)}\u00b0`, color: INK },
         { text: p.house, color: colorForHouse(p.house), bold: true },
         { text: p.retrograde ? "Rx" : "", color: RX_RED, bold: true },
       ],
       widths,
-      { band: i % 2 === 1, size, rowHeight: 25 }
+      { band: i % 2 === 1, size, rowHeight }
     );
+    const after = cursor.y;
+    cursor.y = y;
+    if (POINT_GLYPH[p.key]) symbol(POINT_GLYPH[p.key], 0, color, 0.135);
+    else if (p.key === "Ascendant" || p.key === "MC") cursor.page.drawText(p.key === "MC" ? "Mc" : "As", { x: cursor.x - 1, y, size: 11.5, font: cursor.boldFont, color });
+    if (SIGN_GLYPH[p.trueSky.constellation]) symbol(SIGN_GLYPH[p.trueSky.constellation], 2, signColor, 0.125);
+    cursor.y = after;
   });
+  cursor.leftEdge = null;
 }
 
 function drawAllHousesTable(cursor, facts) {
