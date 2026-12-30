@@ -396,8 +396,8 @@ body.sc13-nochart #resurrection, body.sc13-nochart .wheel-card, body.sc13-nochar
 .sc13-lil a:focus-visible,.sc13-lil-offer a:focus-visible{outline:3px solid #fff;outline-offset:2px;}
 #sc13BirthForm{scroll-margin-top:120px;}
 /* the board: Lilith in the middle, everything else around her */
-.sc13-nav-brand{display:inline-flex;align-items:center;gap:8px;}
-.sc13-nav-brand img{width:54px;height:36px;border-radius:6px;box-shadow:0 0 10px rgba(179,0,255,.8);}
+.sc13-nav .sc13-nav-brand{font-size:19px;text-shadow:0 0 8px #00F0FF,0 0 20px #B300FF;}
+.sc13-logo-big{display:block;width:calc(100% - 20px);max-width:640px;height:auto;margin:22px auto 6px;border-radius:18px;box-shadow:0 0 18px rgba(0,240,255,.6),0 0 44px rgba(179,0,255,.55);}
 .sc13-board{display:grid;grid-template-columns:92px minmax(0,1fr) 92px;gap:8px;max-width:1120px;margin:0 auto;padding:10px 8px 2px;}
 .sc13-side{display:grid;grid-auto-rows:1fr;gap:8px;}
 .sc13-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2px;padding:7px 3px;border-radius:12px;border:1px solid var(--c);text-decoration:none;color:#fff;background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--c) 38%,transparent),rgba(0,0,0,.82) 75%);box-shadow:0 0 10px color-mix(in srgb,var(--c) 60%,transparent),inset 0 0 14px color-mix(in srgb,var(--c) 22%,transparent);}
@@ -440,7 +440,7 @@ document.addEventListener("click", function(e){
 });
 </script>
 <header class="sc13-nav">
-  <a class="sc13-nav-brand" href="#top"><img src="images/starchart13-serpent-banner.webp" width="60" height="40" alt="">Star Chart 13</a>
+  <a class="sc13-nav-brand" href="#top">Star Chart 13</a>
   <nav class="sc13-nav-links">
     <a href="#sc13BirthForm">Chart</a>
     <a href="#signatureReadings">Readings</a>
@@ -487,6 +487,8 @@ document.addEventListener("click", function(e){
 <div class="sc13-form-extras"> <div class="presets" style="margin-bottom:10px;justify-content:center;"> <button class="pbtn" onclick="clearAll()" style="opacity:.55;padding:6px 12px;font-size:11px;background:transparent;box-shadow:none;">&#10005; Clear</button> </div> <div class="sc13-advanced"> <div class="presets" style="margin-bottom:12px"> <button class="pbtn" id="sc13KatyBtn" onclick="loadPreset()" style="display:none;">&#9733; Katy</button> </div> <div style="text-align:center;margin-bottom:10px"> <button onclick="useBrowserTZ()" style="background:rgba(0,240,255,.08);border:1px solid rgba(252,238,10,.3);color:#00F0FF;padding:8px 14px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;letter-spacing:.04em"> &#127760; Use Device Timezone </button> <div style="font-size:9px;color:rgba(0,240,255,.35);margin-top:4px"> If city search or timezone fails, tap this to use your phone's timezone </div> </div> </div></div>
 <div id="sc13PlotTwist" style="display:none;"></div>
 </div>
+
+<picture><source srcset="images/starchart13-serpent-banner.webp" type="image/webp"><img class="sc13-logo-big" src="images/starchart13-serpent-banner.jpg" width="1200" height="800" loading="lazy" alt="Star Chart 13 — 13-sign astrology with Ophiuchus, StarChart13.com"></picture>
 
 <div class="sc13-section" id="resurrection" style="margin:26px auto 4px;">
   <h2 class="sc13-section-title">CELESTIAL CHART RESURRECTION</h2>
