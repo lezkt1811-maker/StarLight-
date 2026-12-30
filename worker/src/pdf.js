@@ -1332,6 +1332,11 @@ const pointGlyph = (key) => POINT_GLYPH[key] || (key === "Ascendant" ? "As" : ke
 
 /* The planet list: symbol, name, sign, degree, house (in the wheel's house
    colors) and a red Rx under "Retrograde". */
+// 31.99 -> 31°59' -- cut, not rounded, like the table on the site
+function degreeMinutes(value) {
+  const minutes = Math.floor(Number(value) * 60 + 1e-6);
+  return `${Math.floor(minutes / 60)}\u00b0${String(minutes % 60).padStart(2, "0")}'`;
+}
 function drawPlacementsTable(cursor, payload) {
   const points = payload.points || [];
   const widths = [135, 103, 47, 43, 64];
@@ -1349,7 +1354,7 @@ function drawPlacementsTable(cursor, payload) {
       [
         { glyph: pointGlyph(p.key), text: p.name, color: colorForPoint(p.key) },
         { glyph: SIGN_GLYPH[sign], text: sign, color: colorForSign(sign) },
-        { text: `${Math.floor(p.trueSky.degree)}\u00b0`, align: "center", bold: false },
+        { text: degreeMinutes(p.trueSky.degree), align: "center", bold: false },
         { text: p.house, align: "center", color: colorForHouse(p.house) },
         { text: p.retrograde ? "Rx" : "", align: "center", color: RX_RED },
       ],
