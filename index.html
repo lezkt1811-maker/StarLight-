@@ -1230,10 +1230,12 @@ function sc13RedirectHiddenAnchor(){
 let _cityAsk = 0;
 function citySearch(q){
   const ask = ++_cityAsk; clearTimeout(_cityTimer);
+  /* typing means the city picked before no longer counts, until one is tapped */
+  sc13ZoneLook = null; ["iLat","iLon","iTz"].forEach(function(id){ document.getElementById(id).value = ""; });
   if(!q || q.trim().length < 3 || !window.sc13Cities){ citySearchOnline(q); return; }
   sc13Cities.find(q).catch(function(){ return []; }).then(function(found){
     if(ask !== _cityAsk) return;
-    if(!found.length){ citySearchOnline(q); return; }
+    if(!found.length){ document.getElementById("acDrop").style.display = "none"; citySearchOnline(q); return; }
     const dr = document.getElementById("acDrop");
     dr.replaceChildren.apply(dr, found.map(function(c){
       const d = document.createElement("div"); d.className = "ac-item"; d.textContent = c.name;
