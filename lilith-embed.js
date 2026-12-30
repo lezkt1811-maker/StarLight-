@@ -68,7 +68,10 @@
     if(history.state && history.state.sc13Lilith) history.back(); /* closes her in popstate */
     else { close(); arrive(); }
   }
-  function arrive(){ var go = then; then = null; if(go) go(); }
+  function arrive(){
+    var go = then, wheel = charted && document.getElementById("wheelBox"); then = null; charted = false;
+    if(go) go(); else if(wheel){ wheel.style.scrollMarginTop = "52px"; wheel.scrollIntoView({block:"start"}); }
+  }
 
   window.addEventListener("popstate", function(){ if(box){ close(); setTimeout(arrive, 80); } }); /* after the browser puts the scroll position back */
   document.addEventListener("keydown", function(e){ if(e.key === "Escape" && box) back(); });
@@ -77,6 +80,33 @@
     visualViewport.addEventListener("scroll", fit);
   }
   window.addEventListener("resize", fit);
+
+  /* She made a chart on this page: closing her goes to it. */
+  var charted = false;
+  window.addEventListener("sc13-lilith-chart", function(){ charted = true; });
+
+  /* On a page without the calculator (/lilith), a hidden copy of the homepage makes her charts. */
+  var calc = null, asking = [];
+  function relay(m){
+    if(calc){ if(calc.ready) calc.contentWindow.postMessage(m, location.origin); else asking.push(m); return; }
+    calc = document.createElement("iframe");
+    calc.title = "Star Chart 13 calculator";
+    calc.tabIndex = -1;
+    calc.setAttribute("aria-hidden", "true");
+    calc.style.cssText = "position:fixed;left:0;top:0;width:900px;height:900px;border:0;opacity:0;pointer-events:none;z-index:-1";
+    asking.push(m);
+    calc.src = "/?for=lilith";
+    document.body.appendChild(calc);
+  }
+  window.addEventListener("message", function(e){
+    var m = e.data || {};
+    if(frame && e.source === frame.contentWindow && e.origin === new URL(HOME).origin){
+      if(m.lilith === "make-chart" && !document.getElementById("sc13BirthForm")) relay(m);
+    } else if(calc && e.source === calc.contentWindow && e.origin === location.origin){
+      if(m.lilith === "ready"){ calc.ready = true; asking.splice(0).forEach(relay); }
+      else if(m.lilith === "chart" && frame) frame.contentWindow.postMessage(m, new URL(HOME).origin);
+    }
+  });
 
   /* Her own links to this site: close her and go there on this page. Only her page is listened to. */
   window.addEventListener("message", function(e){
