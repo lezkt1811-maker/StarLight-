@@ -1229,12 +1229,12 @@ function buildPointColorByName(payload) {
    degree, house, Rx). The tropical comparison is left for the 12 vs 13
    section later in the reading. Always starts on its own page. */
 function drawPlacementsTable(cursor, payload) {
-  const size = 14;
+  const size = 13.5;
   const points = payload.points || [];
   cursor.newPage();
   cursor.heading("Your Planets", 20);
-  const widths = [123, 83, 32, 44, 66];
-  cursor.row(["Point", "Sign", "Deg", "House", "Retrograde"], widths, { bold: true, size: 12 });
+  const widths = [121, 81, 46, 41, 59];
+  cursor.row(["Point", "Sign", "Degree", "House", "Retrograde"], widths, { bold: true, size: 11 });
   points.forEach((p, i) => {
     cursor.coloredRow(
       [
