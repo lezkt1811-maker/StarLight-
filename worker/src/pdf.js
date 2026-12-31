@@ -1365,7 +1365,7 @@ function drawLabeledWheel(cursor, payload, png) {
   const size = 9;
   const line = 10;
   const font = cursor.boldFont;
-  const targets = wheelTargets(payload.points || []).map((t) => {
+  const targets = wheelTargets(payload.points || [], payload.wheelShift).map((t) => {
     const words = t.name.split(" ");
     const tx = left + t.x * w;
     let lines = words.length < 2 ? [t.name] : [words.slice(0, -1).join(" "), words[words.length - 1]];

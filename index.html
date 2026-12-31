@@ -1812,6 +1812,7 @@ function sc13BuildReportPayload(){
       };
     }),
     wheelImagePNG: wheelImage,
+    wheelShift: SC13_WHEEL_DEFAULTS.planetMaxShift, /* so the PDF knows where the symbols in this picture are */
     attribution: sc13GetAttribution(),
     reportSections: [
       "cover",
@@ -2041,7 +2042,7 @@ function sc13BuildMiniReportPayload(){
 var SC13_WHEEL_DEFAULTS = {
   wheelSize:0.34, houseRing:0.033, tickLength:0.032, signRing:0.125, innerCircle:1,
   planetSize:0.0625, venusMarsScale:1.35, lilithEveScale:0.62,
-  planetDistanceSides:0.101, planetDistanceTopBottom:0.09, planetSpacing:10, planetMaxShift:10,
+  planetDistanceSides:0.101, planetDistanceTopBottom:0.09, planetSpacing:10, planetMaxShift:28,
   lineThickness:1.9, lineOpacity:0.85, lineStart:0.1, lineBend:0.035, lineToSymbolGap:0.004, dotSize:0.006,
   planetDegreeSize:0.0275, planetDegreeGap:0.008,
   signSymbolSize:0.0295, signSymbolOutline:0.4, houseNumberSize:0.025,
