@@ -246,6 +246,9 @@ function jitter(n) {
   return (Math.random() - 0.5) * n;
 }
 
+// how much larger than normal a section's text may get to fill its page, largest first
+const FILL_SCALES = [1.32, 1.27, 1.22, 1.17, 1.12, 1.08, 1.04, 1];
+
 class Cursor {
   constructor(doc, font, boldFont) {
     this.doc = doc;
@@ -335,32 +338,7 @@ class Cursor {
     const between = 16;
     const full = PAGE_SIZE[1] - TOP_MARGIN - MARGIN;
     const pageTop = PAGE_SIZE[1] - TOP_MARGIN;
-    const noopPage = { drawText: () => {}, drawRectangle: () => {}, drawLine: () => {}, drawSvgPath: () => {}, drawImage: () => {} };
-    // Dry run from a given start y, with real page breaks simulated, to find
-    // where the card ends and how many pages it covers -- nothing is drawn.
-    const simulate = (startY) => {
-      const saved = { page: this.page, y: this.y, newPage: this.newPage };
-      let pages = 0;
-      let draws = 0;
-      let firstPageDraws = -1;
-      this.simulating = true;
-      this.page = { ...noopPage, drawText: () => draws++ };
-      this.newPage = () => {
-        if (pages === 0) firstPageDraws = draws;
-        pages++;
-        this.y = pageTop;
-        if (this.repeatHeader) this.repeatHeader();
-      };
-      this.inset = pad;
-      this.y = startY - pad;
-      draw();
-      const endY = this.y;
-      this.page = saved.page;
-      this.y = saved.y;
-      this.newPage = saved.newPage;
-      this.simulating = false;
-      return { pages, endY, firstPageDraws, words: draws };
-    };
+    const simulate = (startY) => this.simulateCard(draw, startY);
     // Height of the card if it had unlimited room (no page breaks).
     const unbroken = simulate(1e6);
     const h = 1e6 - unbroken.endY + 16;
@@ -400,6 +378,7 @@ class Cursor {
       this.repeatHeader = null;
       realNewPage.call(this);
       this.repeatHeader = hook;
+      this.y -= 12; // keeps the first line clear of the top of its panel
       remaining--;
       paint(pageTop + 10, remaining > 0 ? MARGIN - 8 : lastBottom);
       if (hook) hook();
@@ -410,6 +389,102 @@ class Cursor {
     this.newPage = realNewPage;
     this.inset = 0;
     this.y = lastBottom - between;
+  }
+  /* Dry run of a card from a given start y, with real page breaks simulated,
+     to find where it ends and how many pages it covers. Nothing is drawn. */
+  simulateCard(draw, startY) {
+    const pad = 14;
+    const saved = { page: this.page, y: this.y, newPage: this.newPage };
+    let pages = 0;
+    let draws = 0;
+    let firstPageDraws = -1;
+    this.simulating = true;
+    this.page = { drawText: () => draws++, drawRectangle: () => {}, drawLine: () => {}, drawSvgPath: () => {}, drawImage: () => {} };
+    this.newPage = () => {
+      if (pages === 0) firstPageDraws = draws;
+      pages++;
+      this.y = PAGE_SIZE[1] - TOP_MARGIN - 12;
+      if (this.repeatHeader) this.repeatHeader();
+    };
+    this.inset = pad;
+    this.y = startY - pad;
+    draw();
+    const endY = this.y;
+    this.page = saved.page;
+    this.y = saved.y;
+    this.newPage = saved.newPage;
+    this.simulating = false;
+    return { pages, endY, firstPageDraws, words: draws };
+  }
+  /* A card that starts its own page, with its text made as large as still fits
+     on that page, so a short section doesn't leave the page half empty. Text
+     too long for one page gets the size that best fills its last page.
+     A very short section shares the page of the one before it when it fits.
+     reserve: room to leave under it for something that follows.
+     ownPage: always start a page (sections that open with a full-page table). */
+  fillCard(draw, opts = {}) {
+    (this.waiting = this.waiting || []).push({ draw, ...opts });
+  }
+  /* Draws the waiting sections. Two in a row that are both short get one text
+     size that lets them share a page; every other one is placed on its own. */
+  drawWaitingCards() {
+    const list = this.waiting || [];
+    this.waiting = [];
+    const pageTop = PAGE_SIZE[1] - TOP_MARGIN;
+    while (list.length) {
+      const one = list.shift();
+      const two = list[0];
+      const mayPair = two && !one.ownPage && !two.ownPage;
+      const scale = mayPair && FILL_SCALES.find((s) => {
+        this.textScale = s;
+        const first = this.simulateCard(one.draw, pageTop);
+        if (first.pages || first.endY - 14 - MARGIN < 200) return false;
+        const second = this.simulateCard(two.draw, first.endY - 14);
+        return !second.pages && second.endY - (two.reserve || 0) >= MARGIN + 16;
+      });
+      if (!scale) {
+        this.placeCard(one.draw, one);
+        continue;
+      }
+      list.shift();
+      if (pageTop - this.y > 1) this.newPage();
+      this.textScale = scale;
+      this.card(one.draw);
+      this.card(two.draw);
+      this.textScale = 1;
+    }
+  }
+  placeCard(draw, { reserve = 0, ownPage = false } = {}) {
+    const pageTop = PAGE_SIZE[1] - TOP_MARGIN;
+    if (pageTop - this.y > 1) {
+      const shared = ownPage || this.y - MARGIN < 200 ? undefined : FILL_SCALES.slice(0, 4).find((scale) => {
+        this.textScale = scale;
+        const run = this.simulateCard(draw, this.y);
+        return run.pages === 0 && run.endY - reserve >= MARGIN + 16;
+      });
+      if (shared) {
+        this.textScale = shared;
+        this.card(draw);
+        this.textScale = 1;
+        return;
+      }
+      this.newPage();
+    }
+    let best = null;
+    for (const scale of FILL_SCALES) {
+      this.textScale = scale;
+      const run = this.simulateCard(draw, pageTop);
+      const fits = run.endY - reserve >= MARGIN - 14;
+      if (fits && run.pages === 0) {
+        best = { scale };
+        break;
+      }
+      const score = fits ? pageTop - run.endY : 0;
+      if (!best || score > best.score) best = { scale, score };
+    }
+    this.textScale = best.scale;
+    this.card(draw);
+    this.textScale = 1;
   }
   ensureSpace(height) {
     if (this.y - height >= MARGIN) return;
@@ -490,7 +565,7 @@ class Cursor {
      (the prompt asks for that). paragraph() alone would collapse those -- it only
      wraps on word boundaries -- so this splits on blank lines first and renders each
      paragraph separately, with its own trailing gap, instead of one dense block. */
-  sectionText(text, size = 15.5, lineHeight = 23) {
+  sectionText(text, size = 15.5 * (this.textScale || 1), lineHeight = 23 * (this.textScale || 1)) {
     if (this.columnText) {
       this.sectionColumns(text, size, lineHeight);
       return;
@@ -510,7 +585,7 @@ class Cursor {
      quick-reference island above the prose rather than part of it -- the
      per-planet sign/degree/house/aspect line, the stellium callout, and
      house-occupant lines all use this instead of a plain paragraph. */
-  boldDataLine(text, size = 14, lineHeight = 19) {
+  boldDataLine(text, size = 14 * (this.textScale || 1), lineHeight = 19 * (this.textScale || 1)) {
     const indent = 14;
     const maxWidth = this.width - indent;
     const words = String(text || "").split(/\s+/).filter(Boolean);
@@ -834,9 +909,7 @@ export async function buildReadingPdf(payload, interpretation) {
   drawAspectsTable(cursor, payload);
 
   cursor.sectionBreak();
-  // the written reading starts on a fresh page, after the tables
-  if (PAGE_SIZE[1] - TOP_MARGIN - cursor.y > 1) cursor.newPage();
-  cursor.card(() => {
+  cursor.fillCard(() => {
     cursor.heading("Your True-Sky Chart at a Glance", 18, { kicker: "SECTION 1" });
     // fact line first, like the planet sections, so it never ends up alone on a page
     if (facts.hasStelliums) {
@@ -845,12 +918,12 @@ export async function buildReadingPdf(payload, interpretation) {
     cursor.sectionText(sections.chartGlance);
   });
 
-  cursor.card(() => {
+  cursor.fillCard(() => {
     cursor.heading("Ophiuchus: The Hidden Thirteenth Sign", 18, { kicker: "SECTION 2" });
     cursor.sectionText(sections.ophiuchusSection);
   });
 
-  cursor.card(() => {
+  cursor.fillCard(() => {
     cursor.heading("The 13th House", 18, { kicker: "SECTION 3" });
     cursor.boldDataLine(`Occupants: ${describeOccupants(facts.house13Occupants)}`);
     cursor.sectionText(sections.house13Section);
@@ -860,126 +933,125 @@ export async function buildReadingPdf(payload, interpretation) {
     // Ascendant" or "Outer Planets: Uranus, Neptune & Pluto" used to.
   });
 
-  cursor.card(() => {
+  cursor.fillCard(() => {
     cursor.heading("Sun", 18, { kicker: "SECTION 4" });
     drawPointDataLine(cursor, payload, "Sun", "Sun");
     cursor.sectionText(sections.sunSection);
   });
 
-  cursor.card(() => {
+  cursor.fillCard(() => {
     cursor.heading("Ascendant", 18, { kicker: "SECTION 5" });
     drawPointDataLine(cursor, payload, "Ascendant", "Ascendant");
     cursor.sectionText(sections.ascendantSection);
   });
 
-  cursor.card(() => {
+  cursor.fillCard(() => {
     cursor.heading("Moon", 18, { kicker: "SECTION 6" });
     drawPointDataLine(cursor, payload, "Moon", "Moon");
     cursor.sectionText(sections.moonSection);
   });
 
-  cursor.card(() => {
+  cursor.fillCard(() => {
     cursor.heading("Mercury", 18, { kicker: "SECTION 7" });
     drawPointDataLine(cursor, payload, "Mercury", "Mercury");
     cursor.sectionText(sections.mercurySection);
   });
 
-  cursor.card(() => {
+  cursor.fillCard(() => {
     cursor.heading("Venus", 18, { kicker: "SECTION 8" });
     drawPointDataLine(cursor, payload, "Venus", "Venus");
     cursor.sectionText(sections.venusSection);
   });
 
-  cursor.card(() => {
+  cursor.fillCard(() => {
     cursor.heading("Mars", 18, { kicker: "SECTION 9" });
     drawPointDataLine(cursor, payload, "Mars", "Mars");
     cursor.sectionText(sections.marsSection);
   });
 
-  cursor.card(() => {
+  cursor.fillCard(() => {
     cursor.heading("Jupiter", 18, { kicker: "SECTION 10" });
     drawPointDataLine(cursor, payload, "Jupiter", "Jupiter");
     cursor.sectionText(sections.jupiterSection);
   });
 
-  cursor.card(() => {
+  cursor.fillCard(() => {
     cursor.heading("Saturn", 18, { kicker: "SECTION 11" });
     drawPointDataLine(cursor, payload, "Saturn", "Saturn");
     cursor.sectionText(sections.saturnSection);
   });
 
-  cursor.card(() => {
+  cursor.fillCard(() => {
     cursor.heading("North Node", 18, { kicker: "SECTION 12" });
     drawPointDataLine(cursor, payload, "NorthNode", "North Node");
     cursor.sectionText(sections.northNodeSection);
   });
 
-  cursor.card(() => {
+  cursor.fillCard(() => {
     cursor.heading("South Node", 18, { kicker: "SECTION 13" });
     drawPointDataLine(cursor, payload, "SouthNode", "South Node");
     cursor.sectionText(sections.southNodeSection);
   });
 
-  cursor.card(() => {
+  cursor.fillCard(() => {
     cursor.heading("Midheaven", 18, { kicker: "SECTION 14" });
     drawPointDataLine(cursor, payload, "MC", "Midheaven");
     cursor.sectionText(sections.midheavenSection);
   });
 
-  cursor.card(() => {
+  cursor.fillCard(() => {
     cursor.heading("Uranus", 18, { kicker: "SECTION 15" });
     drawPointDataLine(cursor, payload, "Uranus", "Uranus");
     cursor.sectionText(sections.uranusSection);
   });
 
-  cursor.card(() => {
+  cursor.fillCard(() => {
     cursor.heading("Neptune", 18, { kicker: "SECTION 16" });
     drawPointDataLine(cursor, payload, "Neptune", "Neptune");
     cursor.sectionText(sections.neptuneSection);
   });
 
-  cursor.card(() => {
+  cursor.fillCard(() => {
     cursor.heading("Pluto", 18, { kicker: "SECTION 17" });
     drawPointDataLine(cursor, payload, "Pluto", "Pluto");
     cursor.sectionText(sections.plutoSection);
   });
 
-  cursor.card(() => {
+  cursor.fillCard(() => {
     cursor.heading("Chiron", 18, { kicker: "SECTION 18" });
     drawPointDataLine(cursor, payload, "Chiron", "Chiron");
     cursor.sectionText(sections.chironSection);
   });
 
-  cursor.card(() => {
+  cursor.fillCard(() => {
     cursor.heading("Lilith and Eve Axis", 18, { kicker: "SECTION 19" });
     cursor.sectionText(sections.lilithEveAxis);
   });
 
-  cursor.card(() => {
+  cursor.fillCard(() => {
     cursor.heading("All 13 Houses", 18, { kicker: "SECTION 20" });
     drawAllHousesTable(cursor, facts);
     cursor.spacer(16);
     cursor.sectionText(sections.allHousesNarrative);
-  });
+  }, { ownPage: true });
 
-  cursor.card(() => {
+  cursor.fillCard(() => {
     cursor.heading("Major Aspect Patterns", 18, { kicker: "SECTION 21" });
     cursor.sectionText(sections.aspectPatterns);
   });
 
-  // starts on a fresh page so the whole comparison table is seen at once
-  if (PAGE_SIZE[1] - TOP_MARGIN - cursor.y > 1) cursor.newPage();
-  cursor.card(() => {
+  cursor.fillCard(() => {
     cursor.heading("Tropical vs. True Sky", 18, { kicker: "SECTION 22" });
     drawTropicalComparisonTable(cursor, payload);
     cursor.spacer(16);
     cursor.sectionText(sections.tropicalDifferential);
-  });
+  }, { ownPage: true });
 
-  cursor.card(() => {
+  cursor.fillCard(() => {
     cursor.heading("Integrated Synthesis", 18, { kicker: "SECTION 23" });
     cursor.sectionText(sections.integratedSynthesis);
-  });
+  }, { reserve: 170 }); // the short disclaimer goes under it
+  cursor.drawWaitingCards();
 
   drawDisclaimer(cursor);
 
@@ -1397,17 +1469,35 @@ function drawPlacementsTable(cursor, payload) {
 }
 
 function drawAllHousesTable(cursor, facts) {
-  cursor.spacer(6);
-  const widths = [50, cursor.width - 50];
-  // Start the table under its title (header + a few rows); the rest may continue.
-  cursor.ensureSpace(4 * 24 + 20);
-  const header = () => cursor.row(["House", "Occupants"], widths, { bold: true, size: 13.5 });
-  header();
-  cursor.repeatHeader = header; // column labels repeat if the table continues
-  for (let h = 1; h <= 13; h++) {
-    cursor.wrappedRow(h, describeOccupants(facts.houseOccupants[h]), widths, { band: h % 2 === 0 });
-  }
-  cursor.repeatHeader = null;
+  // One row for each planet or point, with its house number in one tall box
+  // beside all the rows of that house. Sized so all 13 houses stay on one page.
+  const houses = Array.from({ length: 13 }, (_, i) => ({ number: i + 1, points: facts.houseOccupants[i + 1] || [] }));
+  const rows = houses.reduce((sum, h) => sum + Math.max(1, h.points.length), 0);
+  const widths = [56, 146, 118, 72];
+  let top = cursor.y + 10;
+  const height = Math.max(16, Math.min(27, (top - MARGIN) / (rows + 1)));
+  const head = (text, align) => ({ text, align, size: 11.5 });
+  top = gridRow(cursor, CHART_MARGIN, top, widths, [head("House", "center"), head("Point"), head("Sign"), head("Degree", "center")], { height, fill: GRID_HEAD });
+  const rest = widths.slice(1);
+  houses.forEach(({ number, points }, i) => {
+    const fill = i % 2 ? BOX_BG : PAGE_BG;
+    const tall = height * Math.max(1, points.length);
+    gridRow(cursor, CHART_MARGIN, top, [widths[0]], [{ text: number, align: "center", color: colorForHouse(number), size: points.length > 1 ? 24 : 16 }], { height: tall, fill });
+    if (!points.length) {
+      top = gridRow(cursor, CHART_MARGIN + widths[0], top, [rest[0] + rest[1] + rest[2]], [{ text: "Empty", color: MUTED, bold: false }], { height, size: 12.5, fill });
+      return;
+    }
+    points.forEach((p) => {
+      const sign = p.trueSky.constellation;
+      const cells = [
+        { glyph: pointGlyph(p.key), text: p.name, color: colorForPoint(p.key) },
+        { glyph: SIGN_GLYPH[sign], text: sign, color: colorForSign(sign) },
+        { text: degreeMinutes(p.trueSky.degree), align: "center", bold: false },
+      ];
+      top = gridRow(cursor, CHART_MARGIN + widths[0], top, rest, cells, { height, size: 13, fill, glyphScale: 0.13 });
+    });
+  });
+  cursor.y = top - 24;
 }
 
 // Same order as the aspects list on the site; any other type goes after these.
