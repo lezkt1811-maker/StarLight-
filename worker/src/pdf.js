@@ -1438,11 +1438,11 @@ function degreeMinutes(value) {
 }
 function drawPlacementsTable(cursor, payload) {
   const points = payload.points || [];
-  const widths = [135, 103, 47, 43, 64];
+  const widths = [43, 135, 103, 47, 64];
   let top = cursor.y + 12;
   const height = Math.max(16, Math.min(24, (top - MARGIN + 4) / (points.length + 1)));
   const head = (text, align) => ({ text, align, size: 10.5 });
-  top = gridRow(cursor, CHART_MARGIN, top, widths, [head("Point"), head("Sign"), head("Degree", "center"), head("House", "center"), head("Retrograde", "center")], { height, fill: GRID_HEAD });
+  top = gridRow(cursor, CHART_MARGIN, top, widths, [head("House", "center"), head("Point"), head("Sign"), head("Degree", "center"), head("Retrograde", "center")], { height, fill: GRID_HEAD });
   points.forEach((p, i) => {
     const sign = p.trueSky.constellation;
     top = gridRow(
@@ -1451,10 +1451,10 @@ function drawPlacementsTable(cursor, payload) {
       top,
       widths,
       [
+        { text: p.house, align: "center", color: colorForHouse(p.house) },
         { glyph: pointGlyph(p.key), text: p.name, color: colorForPoint(p.key) },
         { glyph: SIGN_GLYPH[sign], text: sign, color: colorForSign(sign) },
         { text: degreeMinutes(p.trueSky.degree), align: "center", bold: false },
-        { text: p.house, align: "center", color: colorForHouse(p.house) },
         { text: p.retrograde ? "Rx" : "", align: "center", color: RX_RED },
       ],
       { height, size: 12.5, fill: i % 2 ? BOX_BG : PAGE_BG, glyphScale: 0.128 }
