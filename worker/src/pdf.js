@@ -1407,12 +1407,12 @@ const GRID_LINE = rgb(0.46, 0.33, 0.66); // the lines between the boxes of a tab
 const GRID_HEAD = rgb(0.2, 0.09, 0.33); // title boxes
 
 /* One row of boxes, its top edge at `top`. A cell is { text, glyph, color, align, bold, size }. */
-function gridRow(cursor, x, top, widths, cells, { height, size = 12, fill, glyphScale = 0.12 }) {
+function gridRow(cursor, x, top, widths, cells, { height, size = 12, fill, glyphScale = 0.12, line = GRID_LINE }) {
   const page = cursor.page;
   const mid = top - height / 2;
   cells.forEach((cell, n) => {
     const w = widths[n];
-    page.drawRectangle({ x, y: top - height, width: w, height, color: cell.fill || fill, borderColor: GRID_LINE, borderWidth: 0.8 });
+    page.drawRectangle({ x, y: top - height, width: w, height, color: cell.fill || fill, borderColor: line, borderWidth: 0.8 });
     const s = cell.size || size;
     const font = cell.bold === false ? cursor.font : cursor.boldFont;
     const text = String(cell.text ?? "");
@@ -1578,6 +1578,7 @@ function drawTropicalComparisonTable(cursor, payload) {
   const houses = asc ? points.filter((p) => house12(p) !== Number(p.house)).length : 0;
   cursor.boldDataLine(`Changed: ${signs} of ${points.length} signs${asc ? `, ${houses} of ${points.length} houses` : ""}`);
   const height = 20;
+  const line = rgb(0.62, 0.6, 0.68); // soft white between the cells
   cursor.ensureSpace((points.length + 2) * height + 10);
 
   // boxes run wider than the card so both charts fit side by side
@@ -1591,10 +1592,10 @@ function drawTropicalComparisonTable(cursor, payload) {
     start,
     [114, 139, 139],
     [{ text: "", fill: GRID_HEAD }, { text: "Tropical: 12 signs", align: "center", color: HIGHLIGHT, fill: goldTint }, { text: "True Sky: 13 signs", align: "center", color: cyan, fill: cyanTint }],
-    { height, size: 11.5 }
+    { height, size: 11.5, line }
   );
   const head = (text, fill, align) => ({ text, fill, align, size: 10 });
-  top = gridRow(cursor, CHART_MARGIN, top, widths, [head("Point", GRID_HEAD), head("Sign", goldTint), head("House", goldTint, "center"), head("Sign", cyanTint), head("House", cyanTint, "center")], { height });
+  top = gridRow(cursor, CHART_MARGIN, top, widths, [head("Point", GRID_HEAD), head("Sign", goldTint), head("House", goldTint, "center"), head("Sign", cyanTint), head("House", cyanTint, "center")], { height, line });
   points.forEach((p, i) => {
     const [was, now] = [p.tropical.sign, p.trueSky.constellation];
     top = gridRow(
@@ -1609,11 +1610,15 @@ function drawTropicalComparisonTable(cursor, payload) {
         { glyph: SIGN_GLYPH[now], text: `${now} ${Math.floor(p.trueSky.degree)}\u00b0`, color: colorForSign(now) },
         { text: p.house, align: "center", color: colorForHouse(p.house) },
       ],
-      { height, size: 10.5, fill: i % 2 ? BOX_BG : PAGE_BG, glyphScale: 0.11 }
+      { height, size: 10.5, fill: i % 2 ? BOX_BG : PAGE_BG, glyphScale: 0.11, line }
     );
   });
-  // a heavier line keeps the two charts apart
-  [114, 253].forEach((dx) => cursor.page.drawLine({ start: { x: CHART_MARGIN + dx, y: start }, end: { x: CHART_MARGIN + dx, y: top }, thickness: 2, color: MAGENTA }));
+  // bright white boxes: one around the points, one around each chart, one around their titles
+  const box = (dx, width, from, to) => cursor.page.drawRectangle({ x: CHART_MARGIN + dx, y: to, width, height: from - to, borderColor: rgb(1, 1, 1), borderWidth: 1.8 });
+  [[0, 114], [114, 139], [253, 139]].forEach(([dx, width]) => {
+    box(dx, width, start, top);
+    box(dx, width, start, start - height * 2);
+  });
   cursor.y = top - 24;
 }
 
