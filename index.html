@@ -285,9 +285,9 @@ footer a{ color:#FFFFFF !important; background:rgba(0,0,0,.55) !important; box-s
 .sc13-pv-title{ font-family:Raleway,sans-serif; font-weight:900; font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:#FCEE0A; text-shadow:0 0 8px rgba(252,238,10,.6); margin:0 0 6px; text-align:center; }
 .sc13-pv-note{ font-family:Trebuchet MS,sans-serif; font-size:12.5px; line-height:1.55; color:rgba(236,240,255,.78); margin:0 auto 12px; max-width:440px; text-align:center; }
 .sc13-pv-pages{ display:flex; gap:12px; overflow-x:auto; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch; padding:2px 2px 10px; margin:0 0 4px; }
-.sc13-pv-page{ flex:0 0 86%; scroll-snap-align:center; margin:0; padding:0; border:1px solid rgba(0,240,255,.6); border-radius:12px; overflow:hidden; background:#15092A; box-shadow:0 0 10px rgba(0,240,255,.35); cursor:zoom-in; display:block; }
-.sc13-pv-page:nth-child(2){ border-color:rgba(255,0,200,.6); box-shadow:0 0 10px rgba(255,0,200,.35); }
-.sc13-pv-page img{ display:block; width:100%; height:auto; }
+.sc13-pv-page{ flex:0 0 72%; scroll-snap-align:center; margin:0; padding:0; border:1px solid rgba(0,240,255,.6); border-radius:12px; overflow:hidden; background:#15092A; box-shadow:0 0 10px rgba(0,240,255,.35); cursor:zoom-in; display:block; }
+.sc13-pv-page:nth-child(even){ border-color:rgba(255,0,200,.6); box-shadow:0 0 10px rgba(255,0,200,.35); }
+.sc13-pv-page img{ display:block; width:100%; height:auto; aspect-ratio:3/4; object-fit:cover; object-position:top; }
 .sc13-pv-page span{ display:block; font-family:Raleway,sans-serif; font-weight:800; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:#78FAFF; background:rgba(0,0,0,.85); padding:7px 10px; text-align:left; }
 .sc13-pv-swipe{ font-family:Raleway,sans-serif; font-size:11px; color:rgba(236,240,255,.6); text-align:center; margin:0 0 14px; }
 .sc13-pv-compare{ display:grid; grid-template-columns:1fr; gap:10px; margin:0 0 14px; }
@@ -302,11 +302,11 @@ footer a{ color:#FFFFFF !important; background:rgba(0,0,0,.55) !important; box-s
 .sc13-pv-toc li{ padding:3px 0; }
 .sc13-pv-toc li::marker{ color:#C77DFF; font-weight:900; }
 .sc13-pv-more{ font-family:Raleway,sans-serif; font-weight:800; font-size:12.5px; color:#FCEE0A; margin:8px 0 0; }
-.sc13-pv-zoom{ position:fixed; inset:0; z-index:99999; background:rgba(0,0,0,.92); display:none; align-items:center; justify-content:center; padding:16px; cursor:zoom-out; }
-.sc13-pv-zoom.on{ display:flex; }
-.sc13-pv-zoom img{ max-width:100%; max-height:88vh; border:1px solid rgba(0,240,255,.7); border-radius:10px; box-shadow:0 0 20px rgba(0,240,255,.5); }
-.sc13-pv-zoom-close{ position:absolute; top:12px; right:16px; font-family:Raleway,sans-serif; font-weight:900; font-size:13px; color:#fff; background:none; border:1px solid rgba(255,255,255,.5); border-radius:999px; padding:6px 12px; cursor:pointer; }
-@media (min-width:640px){ .sc13-pv-page{ flex:1 1 0; } .sc13-pv-pages{ overflow:visible; } .sc13-pv-swipe{ display:none; } .sc13-pv-compare{ grid-template-columns:1fr 1fr; } }
+.sc13-pv-zoom{ position:fixed; inset:0; z-index:99999; background:rgba(0,0,0,.92); display:none; overflow-y:auto; overscroll-behavior:contain; padding:56px 10px 24px; cursor:zoom-out; }
+.sc13-pv-zoom.on{ display:block; }
+.sc13-pv-zoom img{ display:block; width:100%; max-width:560px; height:auto; margin:0 auto; border:1px solid rgba(0,240,255,.7); border-radius:10px; box-shadow:0 0 20px rgba(0,240,255,.5); }
+.sc13-pv-zoom-close{ position:fixed; z-index:1; top:12px; right:16px; font-family:Raleway,sans-serif; font-weight:900; font-size:13px; color:#fff; background:#000; border:1px solid rgba(255,255,255,.5); border-radius:999px; padding:10px 16px; cursor:pointer; }
+@media (min-width:640px){ .sc13-pv-page{ flex:0 0 38%; } .sc13-pv-compare{ grid-template-columns:1fr 1fr; } }
 .sc13-hero{ text-align:center; padding:10px 18px 4px; max-width:620px; margin:0 auto; }
 .sc13-hero-logo{ display:block; width:62%; max-width:300px; height:auto; margin:0 auto 10px; border-radius:10px; filter:drop-shadow(0 0 12px rgba(179,0,255,.85)) drop-shadow(0 0 9px rgba(0,240,255,.8)); }
 .sc13-hero-eyebrow{ font-family:Raleway,sans-serif; font-weight:900; font-size:11px; letter-spacing:.22em; text-transform:uppercase; color:#FCEE0A; text-shadow:0 0 8px rgba(252,238,10,.7); margin-bottom:6px; }
@@ -618,16 +618,36 @@ document.addEventListener("DOMContentLoaded", function(){
       <div class="sc13-pv-title">Preview Your Full Reading</div>
       <p class="sc13-pv-note">These pages come from a <strong>fictional sample chart</strong> made with the same system that writes the paid readings. They are not a real customer's reading. Your reading is written for your own chart.</p>
       <div class="sc13-pv-pages">
-        <button type="button" class="sc13-pv-page" onclick="sc13PreviewZoom(this)" aria-label="Enlarge sample cover page">
-          <img src="images/reading-sample-cover.webp" width="800" height="620" loading="lazy" decoding="async" alt="Sample reading cover page for a fictional chart, labeled SAMPLE READING">
-          <span>Sample cover</span>
+        <button type="button" class="sc13-pv-page" onclick="sc13PreviewZoom(this)" aria-label="Enlarge: Cover">
+          <img src="images/sample-cover.webp" width="760" height="1600" loading="lazy" decoding="async" alt="Sample cover page, for a made-up person, labeled SAMPLE">
+          <span>Cover</span>
         </button>
-        <button type="button" class="sc13-pv-page" onclick="sc13PreviewZoom(this)" aria-label="Enlarge sample Sun section">
-          <img src="images/reading-sample-page.webp" width="800" height="481" loading="lazy" decoding="async" alt="Part of a sample Sun section from a fictional chart, labeled SAMPLE READING">
-          <span>Sample page &middot; Sun section (partial)</span>
+        <button type="button" class="sc13-pv-page" onclick="sc13PreviewZoom(this)" aria-label="Enlarge: Your wheel">
+          <img src="images/sample-wheel.webp" width="760" height="1600" loading="lazy" decoding="async" alt="Sample page with the full 13-sign, 13-house wheel, for a made-up person, labeled SAMPLE">
+          <span>Your wheel</span>
+        </button>
+        <button type="button" class="sc13-pv-page" onclick="sc13PreviewZoom(this)" aria-label="Enlarge: Your planets">
+          <img src="images/sample-planets.webp" width="760" height="1600" loading="lazy" decoding="async" alt="Sample page with arrows to each planet and a list of house, sign and degree, for a made-up person, labeled SAMPLE">
+          <span>Your planets</span>
+        </button>
+        <button type="button" class="sc13-pv-page" onclick="sc13PreviewZoom(this)" aria-label="Enlarge: Your aspects">
+          <img src="images/sample-aspects.webp" width="760" height="1600" loading="lazy" decoding="async" alt="Sample page listing aspects, each with a one-sentence meaning, for a made-up person, labeled SAMPLE">
+          <span>Your aspects</span>
+        </button>
+        <button type="button" class="sc13-pv-page" onclick="sc13PreviewZoom(this)" aria-label="Enlarge: Your Sun (part of a page)">
+          <img src="images/sample-sun.webp" width="760" height="1057" loading="lazy" decoding="async" alt="Sample Sun section, part of a page, for a made-up person, labeled SAMPLE">
+          <span>Your Sun (part of a page)</span>
+        </button>
+        <button type="button" class="sc13-pv-page" onclick="sc13PreviewZoom(this)" aria-label="Enlarge: All 13 houses">
+          <img src="images/sample-houses.webp" width="760" height="1600" loading="lazy" decoding="async" alt="Sample chart of all 13 houses, for a made-up person, labeled SAMPLE">
+          <span>All 13 houses</span>
+        </button>
+        <button type="button" class="sc13-pv-page" onclick="sc13PreviewZoom(this)" aria-label="Enlarge: Tropical vs. True Sky (part of a page)">
+          <img src="images/sample-tropical.webp" width="760" height="1092" loading="lazy" decoding="async" alt="Sample table comparing 12-sign and 13-sign placements, part of a page, for a made-up person, labeled SAMPLE">
+          <span>Tropical vs. True Sky (part of a page)</span>
         </button>
       </div>
-      <div class="sc13-pv-swipe">Swipe to see the sample page &rarr;</div>
+      <div class="sc13-pv-swipe">Swipe for more pages &rarr; Tap one to make it bigger</div>
 
       <div id="sc13PreviewCompare" class="sc13-pv-compare"></div>
 
@@ -993,7 +1013,7 @@ function sc13RenderReadingPreview(pData, ascInfo){
 function sc13PreviewZoom(btn){
   var img = btn && btn.querySelector("img"); var z = document.getElementById("sc13PreviewZoom"); var zi = document.getElementById("sc13PreviewZoomImg");
   if(!img || !z || !zi) return;
-  zi.src = img.currentSrc || img.src; zi.alt = img.alt; z.classList.add("on");
+  zi.src = img.currentSrc || img.src; zi.alt = img.alt; z.classList.add("on"); z.scrollTop = 0;
 }
 function sc13PreviewZoomClose(){ var z = document.getElementById("sc13PreviewZoom"); if(z) z.classList.remove("on"); }
 
