@@ -3,6 +3,7 @@ import fontkit from "@pdf-lib/fontkit";
 import { SANS_REGULAR_TTF_BASE64, SANS_BOLD_TTF_BASE64 } from "./fonts.js";
 import { deriveChartFacts, describeOccupants, describeStelliums } from "./facts.js";
 import { LOGO_BADGE_PNG_BASE64 } from "./logo.js";
+import { COVER_LOGO_JPG_BASE64 } from "./coverlogo.js";
 import { POINT_GLYPH, SIGN_GLYPH } from "./glyphs.js";
 import { wheelTargets } from "./wheelmap.js";
 import { drawBigWheel } from "./bigwheel.js";
@@ -818,7 +819,7 @@ export async function buildReadingPdf(payload, interpretation) {
   const facts = deriveChartFacts(payload);
   const sections = interpretation || fallbackSections(payload, facts);
   const cursor = new Cursor(doc, font, boldFont);
-  const logoImage = await embedLogoBadge(doc);
+  const logoImage = await embedCoverLogo(doc);
 
   drawCover(cursor, payload, logoImage);
   // page 2: table of contents, filled in at the end once page numbers are known
@@ -1061,25 +1062,49 @@ function fallbackMiniSections(facts) {
 }
 
 function drawCover(cursor, payload, logoImage) {
-  const { page } = cursor;
-  drawCoverLogoBadge(page, logoImage);
-  cursor.y = PAGE_SIZE[1] - 220;
-  page.drawText("Star Chart 13", { x: MARGIN, y: cursor.y, size: 30, font: cursor.boldFont, color: ACCENT });
-  cursor.y -= 10;
-  page.drawLine({ start: { x: MARGIN, y: cursor.y }, end: { x: MARGIN + 70, y: cursor.y }, thickness: 2.5, color: MAGENTA });
-  cursor.y -= 24;
-  page.drawText("Detailed True-Sky Natal Reading", { x: MARGIN, y: cursor.y, size: 15, font: cursor.font, color: INK });
-  cursor.y -= 22;
-  page.drawText("13 Signs • 13 Houses • Ophiuchus Included", { x: MARGIN, y: cursor.y, size: 10, font: cursor.font, color: MUTED });
-  cursor.y -= 40;
+  const { page, font, boldFont } = cursor;
+  const who = payload.customer || {};
+  const [W, H] = PAGE_SIZE;
+  const wide = W - 56;
+  // centered, and only made smaller when a long name or city needs it
+  const center = (value, y, biggest, face, color, room = wide) => {
+    const text = String(value || "");
+    let size = biggest;
+    while (size > 11 && face.widthOfTextAtSize(text, size) > room) size -= 0.5;
+    page.drawText(text, { x: (W - face.widthOfTextAtSize(text, size)) / 2, y, size, font: face, color });
+  };
+  // the logo already says Star Chart 13, so the name is only written out if the logo is missing
+  if (logoImage) page.drawImage(logoImage, { x: (W - 310) / 2, y: H - 336, width: 310, height: 310 });
+  else center("Star Chart 13", H - 200, 54, boldFont, ACCENT);
+  center("Detailed True-Sky", H - 368, 32, boldFont, INK);
+  center("Natal Reading", H - 405, 32, boldFont, INK);
+  center("13 Signs \u2022 13 Houses", H - 442, 22, font, HIGHLIGHT);
+  center("Ophiuchus Included", H - 470, 22, font, HIGHLIGHT);
 
-  drawCoverInfoBox(cursor, payload);
+  const top = H - 498;
+  const height = 192;
+  page.drawRectangle({ x: 28, y: top - height, width: wide, height, color: BOX_BG, borderColor: RULE_LIGHT, borderWidth: 1.5 });
+  page.drawRectangle({ x: 28, y: top - height, width: 5, height, color: MAGENTA });
+  const inside = wide - 36;
+  center("Prepared for", top - 32, 18, font, MUTED);
+  center(who.name || "You", top - 72, 38, boldFont, INK, inside);
+  center(longDate(who.birthDate), top - 108, 24, font, INK, inside);
+  center(clockTime(who.birthTime24h), top - 139, 24, font, INK, inside);
+  center(who.birthLocation, top - 171, 24, font, INK, inside);
 
-  cursor.y -= 20;
-  page.drawText(
-    "Your 13 signs, all 13 houses, major aspects, and your tropical vs. true-sky differential.",
-    { x: MARGIN, y: cursor.y, size: 10, font: cursor.font, color: MUTED }
-  );
+  center("Your 13 signs, 13 houses, aspects,", top - height - 38, 21, font, INK);
+  center("and tropical vs. true-sky comparison", top - height - 65, 21, font, INK);
+  center(`Made ${longDate(new Date().toISOString().slice(0, 10))}`, 46, 15, font, MUTED);
+}
+
+/* "1989-01-18" -> "January 18, 1989", "04:18" -> "4:18 AM" */
+function longDate(value) {
+  const [year, month, date] = String(value || "").split("-").map(Number);
+  return date ? `${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][month - 1]} ${date}, ${year}` : "";
+}
+function clockTime(value) {
+  const [hour, minute] = String(value || "").split(":");
+  return minute ? `${Number(hour) % 12 || 12}:${minute} ${Number(hour) < 12 ? "AM" : "PM"}` : "";
 }
 
 /* A bordered info box for the customer's birth details, instead of plain stacked
@@ -1134,6 +1159,15 @@ async function embedLogoBadge(doc) {
 /* Sits in the empty top-right of the cover page, clear of the title (top-left)
    and the info box (which starts well below it) -- decorative only, draws
    nothing and shifts no other cover content if the embed above failed. */
+async function embedCoverLogo(doc) {
+  try {
+    return await doc.embedJpg(base64ToBytes(COVER_LOGO_JPG_BASE64));
+  } catch (e) {
+    console.error("Could not embed cover logo", e.message);
+    return null;
+  }
+}
+
 function drawCoverLogoBadge(page, logoImage) {
   if (!logoImage) return;
   const x = PAGE_SIZE[0] - MARGIN - LOGO_BADGE_SIZE;
@@ -1201,10 +1235,8 @@ function drawFullWheelPage(cursor, payload) {
     while (size > 9 && font.widthOfTextAtSize(text, size) > PAGE_SIZE[0] - 36) size -= 0.5;
     page.drawText(text, { x: (PAGE_SIZE[0] - font.widthOfTextAtSize(text, size)) / 2, y, size, font, color });
   };
-  const [year, month, date] = String(who.birthDate || "").split("-").map(Number);
-  const day = date ? `${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][month - 1]} ${date}, ${year}` : "";
-  const [hour, minute] = String(who.birthTime24h || "").split(":");
-  const time = minute ? `${Number(hour) % 12 || 12}:${minute} ${Number(hour) < 12 ? "AM" : "PM"}` : "";
+  const day = longDate(who.birthDate);
+  const time = clockTime(who.birthTime24h);
   center(who.name || "Your Chart", roof - 44, 34, cursor.boldFont, INK);
   center([day, time].filter(Boolean).join(" at ") || " ", roof - 74, 18, cursor.font, HIGHLIGHT);
   center(who.birthLocation || " ", roof - 99, 18, cursor.font, HIGHLIGHT);
