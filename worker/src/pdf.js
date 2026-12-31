@@ -3,6 +3,7 @@ import fontkit from "@pdf-lib/fontkit";
 import { SANS_REGULAR_TTF_BASE64, SANS_BOLD_TTF_BASE64 } from "./fonts.js";
 import { deriveChartFacts, describeOccupants, describeStelliums } from "./facts.js";
 import { LOGO_BADGE_PNG_BASE64 } from "./logo.js";
+import { COVER_LOGO_JPG_BASE64 } from "./coverlogo.js";
 import { POINT_GLYPH, SIGN_GLYPH } from "./glyphs.js";
 import { wheelTargets } from "./wheelmap.js";
 import { drawBigWheel } from "./bigwheel.js";
@@ -818,7 +819,7 @@ export async function buildReadingPdf(payload, interpretation) {
   const facts = deriveChartFacts(payload);
   const sections = interpretation || fallbackSections(payload, facts);
   const cursor = new Cursor(doc, font, boldFont);
-  const logoImage = await embedLogoBadge(doc);
+  const logoImage = await embedCoverLogo(doc);
 
   drawCover(cursor, payload, logoImage);
   // page 2: table of contents, filled in at the end once page numbers are known
@@ -1072,15 +1073,15 @@ function drawCover(cursor, payload, logoImage) {
     while (size > 11 && face.widthOfTextAtSize(text, size) > room) size -= 0.5;
     page.drawText(text, { x: (W - face.widthOfTextAtSize(text, size)) / 2, y, size, font: face, color });
   };
-  if (logoImage) page.drawImage(logoImage, { x: (W - 190) / 2, y: H - 214, width: 190, height: 190 });
-  center("Star Chart 13", H - 272, 54, boldFont, ACCENT);
-  page.drawLine({ start: { x: W / 2 - 60, y: H - 290 }, end: { x: W / 2 + 60, y: H - 290 }, thickness: 3.5, color: MAGENTA });
-  center("Detailed True-Sky", H - 332, 32, boldFont, INK);
-  center("Natal Reading", H - 369, 32, boldFont, INK);
-  center("13 Signs \u2022 13 Houses", H - 408, 22, font, HIGHLIGHT);
-  center("Ophiuchus Included", H - 436, 22, font, HIGHLIGHT);
+  // the logo already says Star Chart 13, so the name is only written out if the logo is missing
+  if (logoImage) page.drawImage(logoImage, { x: (W - 310) / 2, y: H - 336, width: 310, height: 310 });
+  else center("Star Chart 13", H - 200, 54, boldFont, ACCENT);
+  center("Detailed True-Sky", H - 368, 32, boldFont, INK);
+  center("Natal Reading", H - 405, 32, boldFont, INK);
+  center("13 Signs \u2022 13 Houses", H - 442, 22, font, HIGHLIGHT);
+  center("Ophiuchus Included", H - 470, 22, font, HIGHLIGHT);
 
-  const top = H - 466;
+  const top = H - 498;
   const height = 192;
   page.drawRectangle({ x: 28, y: top - height, width: wide, height, color: BOX_BG, borderColor: RULE_LIGHT, borderWidth: 1.5 });
   page.drawRectangle({ x: 28, y: top - height, width: 5, height, color: MAGENTA });
@@ -1091,8 +1092,8 @@ function drawCover(cursor, payload, logoImage) {
   center(clockTime(who.birthTime24h), top - 139, 24, font, INK, inside);
   center(who.birthLocation, top - 171, 24, font, INK, inside);
 
-  center("Your 13 signs, 13 houses, aspects,", top - height - 40, 21, font, INK);
-  center("and tropical vs. true-sky comparison", top - height - 67, 21, font, INK);
+  center("Your 13 signs, 13 houses, aspects,", top - height - 38, 21, font, INK);
+  center("and tropical vs. true-sky comparison", top - height - 65, 21, font, INK);
   center(`Made ${longDate(new Date().toISOString().slice(0, 10))}`, 46, 15, font, MUTED);
 }
 
@@ -1158,6 +1159,15 @@ async function embedLogoBadge(doc) {
 /* Sits in the empty top-right of the cover page, clear of the title (top-left)
    and the info box (which starts well below it) -- decorative only, draws
    nothing and shifts no other cover content if the embed above failed. */
+async function embedCoverLogo(doc) {
+  try {
+    return await doc.embedJpg(base64ToBytes(COVER_LOGO_JPG_BASE64));
+  } catch (e) {
+    console.error("Could not embed cover logo", e.message);
+    return null;
+  }
+}
+
 function drawCoverLogoBadge(page, logoImage) {
   if (!logoImage) return;
   const x = PAGE_SIZE[0] - MARGIN - LOGO_BADGE_SIZE;
