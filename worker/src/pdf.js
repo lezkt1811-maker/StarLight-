@@ -3,6 +3,7 @@ import fontkit from "@pdf-lib/fontkit";
 import { SANS_REGULAR_TTF_BASE64, SANS_BOLD_TTF_BASE64 } from "./fonts.js";
 import { deriveChartFacts, describeOccupants, describeStelliums } from "./facts.js";
 import { LOGO_BADGE_PNG_BASE64 } from "./logo.js";
+import { aspectMeaning } from "./aspectmeaning.js";
 import { COVER_LOGO_JPG_BASE64 } from "./coverlogo.js";
 import { POINT_GLYPH, SIGN_GLYPH } from "./glyphs.js";
 import { wheelTargets } from "./wheelmap.js";
@@ -1426,7 +1427,7 @@ function gridRow(cursor, x, top, widths, cells, { height, size = 12, fill, glyph
   });
   return top - height;
 }
-const pointGlyph = (key) => POINT_GLYPH[key] || (key === "Ascendant" ? "As" : key === "MC" ? "Mc" : "");
+const pointGlyph = (key) => POINT_GLYPH[key] || (key === "Ascendant" ? "As" : key === "MC" ? "Mc" : key === "IC" ? "Ic" : "");
 
 /* The planet list: symbol, name, sign, degree, house (in the wheel's house
    colors) and a red Rx under "Retrograde". */
@@ -1508,39 +1509,58 @@ function drawAspectsTable(cursor, payload) {
 
   if (!types.length) return;
 
-  // Always its own page, never sharing with the planets. Rows tighten a little
-  // so the whole list fits on that one page; a very long list still continues.
+  // Starts its own page, never sharing with the planets. Under each pair is one
+  // sentence on what it means, so the list runs over as many pages as it needs.
   cursor.newPage();
   cursor.heading("Your Aspects", 20);
-  const total = (payload.aspects || []).length;
   const GAP = 8;
   const colorByName = buildPointColorByName(payload);
-  const keyByName = Object.fromEntries((payload.points || []).map((p) => [p.name, p.key]));
-  const widths = [148, 148, 52];
+  const keyByName = { "Imum Coeli": "IC", ...Object.fromEntries((payload.points || []).map((p) => [p.name, p.key])) };
+  const widths = [170, 170, 52];
+  const wide = widths[0] + widths[1] + widths[2];
+  const height = 19;
+  const size = 12; // the sentence
+  const line = 14.5;
+  const x = CHART_MARGIN;
   let top = cursor.y + 12;
-  const height = Math.max(17, Math.min(24, (top - MARGIN + 4 - (types.length - 1) * GAP) / (total + types.length)));
-  const size = height >= 20 ? 12.5 : 12;
   const title = (type, more) => {
     const text = `${type === "Quincunx" ? "Quincunxes" : `${type}s`}${more ? ", continued" : ""}`;
-    top = gridRow(cursor, cursor.x, top, [296, 52], [{ text, color: colorForAspect(type), size: 13.5 }, { text: "Orb", align: "center", size: 10.5 }], { height, fill: GRID_HEAD });
+    top = gridRow(cursor, x, top, [wide - 52, 52], [{ text, color: colorForAspect(type), size: 13.5 }, { text: "Orb", align: "center", size: 10.5 }], { height: 21, fill: GRID_HEAD });
   };
   const nextPage = () => {
     cursor.newPage();
     cursor.heading("Your Aspects \u2013 continued", 16, { toc: false });
     top = cursor.y + 12;
   };
+  const wrap = (text) => {
+    const lines = [""];
+    text.split(" ").forEach((word) => {
+      const longer = lines[lines.length - 1] ? `${lines[lines.length - 1]} ${word}` : word;
+      if (cursor.font.widthOfTextAtSize(longer, size) > wide - 16) lines.push(word);
+      else lines[lines.length - 1] = longer;
+    });
+    return lines;
+  };
   types.forEach((type, n) => {
     const list = groups.get(type).sort((a, b) => Number(a.orb) - Number(b.orb));
+    const rows = list.map((a, i) => ({ a, lines: wrap(aspectMeaning(a, i)) }));
+    const tall = ({ lines }) => height + lines.length * line + 7;
     if (n) top -= GAP;
-    if (top - Math.min(3, list.length + 1) * height < MARGIN - 6) nextPage(); // a title never sits alone at the bottom
+    if (top - 21 - tall(rows[0]) < MARGIN - 6) nextPage(); // a title never sits alone at the bottom
     title(type);
-    list.forEach((a, i) => {
-      if (top - height < MARGIN - 6) {
+    rows.forEach((row, i) => {
+      if (top - tall(row) < MARGIN - 6) {
         nextPage();
         title(type, true);
       }
+      const { a, lines } = row;
+      const fill = i % 2 ? BOX_BG : PAGE_BG;
       const point = (name) => ({ glyph: pointGlyph(keyByName[name]), text: name, color: colorByName[name] || INK });
-      top = gridRow(cursor, cursor.x, top, widths, [point(a.point1), point(a.point2), { text: `${a.orb}\u00b0`, align: "center", bold: false }], { height, size, fill: i % 2 ? BOX_BG : PAGE_BG });
+      top = gridRow(cursor, x, top, widths, [point(a.point1), point(a.point2), { text: `${a.orb}\u00b0`, align: "center", bold: false }], { height, size: 12.5, fill });
+      const under = lines.length * line + 7;
+      gridRow(cursor, x, top, [wide], [{ text: "" }], { height: under, fill });
+      lines.forEach((text, k) => cursor.page.drawText(text, { x: x + 8, y: top - 14 - k * line, size, font: cursor.font, color: INK }));
+      top -= under;
     });
   });
   cursor.y = top - 22;
