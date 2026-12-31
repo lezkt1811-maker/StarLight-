@@ -3,6 +3,7 @@ import fontkit from "@pdf-lib/fontkit";
 import { SANS_REGULAR_TTF_BASE64, SANS_BOLD_TTF_BASE64 } from "./fonts.js";
 import { deriveChartFacts, describeOccupants, describeStelliums } from "./facts.js";
 import { LOGO_BADGE_PNG_BASE64 } from "./logo.js";
+import { aspectMeaning } from "./aspectmeaning.js";
 import { COVER_LOGO_JPG_BASE64 } from "./coverlogo.js";
 import { POINT_GLYPH, SIGN_GLYPH } from "./glyphs.js";
 import { wheelTargets } from "./wheelmap.js";
@@ -246,8 +247,10 @@ function jitter(n) {
   return (Math.random() - 0.5) * n;
 }
 
-// how much larger than normal a section's text may get to fill its page, largest first
-const FILL_SCALES = [1.32, 1.27, 1.22, 1.17, 1.12, 1.08, 1.04, 1];
+// Reading text size as a share of 15.5pt, largest first (14pt down to 12.4pt)
+const TEXT_SCALES = [0.9, 0.88, 0.86, 0.84, 0.82, 0.8];
+const LONG_TEXT_SCALE = 0.86; // for sections longer than a page
+const READING_MARGIN = 22; // the reading sections run a little wider than the page's other text
 
 class Cursor {
   constructor(doc, font, boldFont) {
@@ -321,10 +324,10 @@ class Cursor {
   }
   get x() {
     if (this.leftEdge != null) return this.leftEdge;
-    return MARGIN + (this.inset || 0);
+    return (this.side || MARGIN) + (this.inset || 0);
   }
   get width() {
-    return PAGE_SIZE[0] - MARGIN * 2 - (this.inset || 0) * 2;
+    return PAGE_SIZE[0] - (this.side || MARGIN) * 2 - (this.inset || 0) * 2;
   }
   /* One reading section as a self-contained card: a lighter panel with a
      magenta edge, its title, fact line, text (and table, if any) inside, in
@@ -335,13 +338,14 @@ class Cursor {
      every page it covers. */
   card(draw) {
     const pad = 14;
-    const between = 16;
+    const between = this.side ? 9 : 16;
+    const under = this.side ? 6 : 16; // panel below the last line
     const full = PAGE_SIZE[1] - TOP_MARGIN - MARGIN;
     const pageTop = PAGE_SIZE[1] - TOP_MARGIN;
     const simulate = (startY) => this.simulateCard(draw, startY);
     // Height of the card if it had unlimited room (no page breaks).
     const unbroken = simulate(1e6);
-    const h = 1e6 - unbroken.endY + 16;
+    const h = 1e6 - unbroken.endY + under;
     const atTop = pageTop - this.y < 1;
     const room = this.y - MARGIN;
     if (h > room) {
@@ -350,7 +354,7 @@ class Cursor {
       // free and continues on the next page, so pages fill evenly -- unless
       // that would leave only a line or two of it alone on the next page.
       // short sections (under ~180 words) are never split
-      let splitHere = !atTop && h > full * 0.25 && room > full * 0.25 && (h > full || unbroken.words >= 180);
+      let splitHere = !atTop && h > full * 0.25 && room > full * (this.side ? 0.3 : 0.25) && (h > full || unbroken.words >= (this.side ? 90 : 180));
       if (splitHere && h <= full) {
         const trial = simulate(this.y);
         const tail = pageTop - trial.endY;
@@ -363,10 +367,11 @@ class Cursor {
     const start = this.y;
     const run = simulate(start);
     const fillTop = start + 4;
-    const lastBottom = run.endY - pad + 16;
+    const lastBottom = run.endY - pad + under;
+    const side = this.side || MARGIN;
     const paint = (top, bottom) => {
-      this.page.drawRectangle({ x: MARGIN, y: bottom, width: PAGE_SIZE[0] - MARGIN * 2, height: top - bottom, color: CARD_BG });
-      this.page.drawRectangle({ x: MARGIN, y: bottom, width: 2, height: top - bottom, color: MAGENTA });
+      this.page.drawRectangle({ x: side, y: bottom, width: PAGE_SIZE[0] - side * 2, height: top - bottom, color: CARD_BG });
+      this.page.drawRectangle({ x: side, y: bottom, width: 2, height: top - bottom, color: MAGENTA });
     };
     // Each page the card covers gets its panel painted first (before the
     // text), so the box looks the same whether or not it continues.
@@ -416,79 +421,69 @@ class Cursor {
     this.simulating = false;
     return { pages, endY, firstPageDraws, words: draws };
   }
-  /* A card that starts its own page, with its text made as large as still fits
-     on that page, so a short section doesn't leave the page half empty. Text
-     too long for one page gets the size that best fills its last page.
-     A very short section shares the page of the one before it when it fits.
-     reserve: room to leave under it for something that follows.
-     ownPage: always start a page (sections that open with a full-page table). */
+  /* Reading sections wait here until all are known, so short ones can share a
+     page: as many whole sections as fit go on each page, at the largest text
+     size that lets them. A section longer than a page starts where the last one
+     ended and runs on. ownPage: always start a page (sections with a full table). */
   fillCard(draw, opts = {}) {
     (this.waiting = this.waiting || []).push({ draw, ...opts });
   }
-  /* Draws the waiting sections. Two in a row that are both short get one text
-     size that lets them share a page; every other one is placed on its own. */
   drawWaitingCards() {
     const list = this.waiting || [];
     this.waiting = [];
+    this.side = READING_MARGIN;
     const pageTop = PAGE_SIZE[1] - TOP_MARGIN;
-    while (list.length) {
-      const one = list.shift();
-      const two = list[0];
-      const mayPair = two && !one.ownPage && !two.ownPage;
-      const scale = mayPair && FILL_SCALES.find((s) => {
-        this.textScale = s;
-        const first = this.simulateCard(one.draw, pageTop);
-        if (first.pages || first.endY - 14 - MARGIN < 200) return false;
-        const second = this.simulateCard(two.draw, first.endY - 14);
-        return !second.pages && second.endY - (two.reserve || 0) >= MARGIN + 16;
+    const small = TEXT_SCALES[TEXT_SCALES.length - 1];
+    // do these sections all fit whole, one under the other, from here down?
+    const fits = (sections, from, scale) => {
+      this.textScale = scale;
+      let y = from;
+      return sections.every(({ draw, reserve = 0 }) => {
+        const run = this.simulateCard(draw, y);
+        y = run.endY - 17; // where card() leaves off
+        return !run.pages && run.endY - reserve >= MARGIN + 6;
       });
-      if (!scale) {
-        this.placeCard(one.draw, one);
+    };
+    const put = (sections, scale) => {
+      this.textScale = scale;
+      sections.forEach(({ draw }) => this.card(draw));
+    };
+    while (list.length) {
+      const next = list[0];
+      const atTop = () => pageTop - this.y < 1;
+      if (next.ownPage || !fits([next], pageTop, small)) {
+        if (next.ownPage && !atTop()) this.newPage();
+        put([list.shift()], next.scale || LONG_TEXT_SCALE);
         continue;
       }
-      list.shift();
-      if (pageTop - this.y > 1) this.newPage();
-      this.textScale = scale;
-      this.card(one.draw);
-      this.card(two.draw);
-      this.textScale = 1;
-    }
-  }
-  placeCard(draw, { reserve = 0, ownPage = false } = {}) {
-    const pageTop = PAGE_SIZE[1] - TOP_MARGIN;
-    if (pageTop - this.y > 1) {
-      const shared = ownPage || this.y - MARGIN < 200 ? undefined : FILL_SCALES.slice(0, 4).find((scale) => {
-        this.textScale = scale;
-        const run = this.simulateCard(draw, this.y);
-        return run.pages === 0 && run.endY - reserve >= MARGIN + 16;
-      });
-      if (shared) {
-        this.textScale = shared;
-        this.card(draw);
-        this.textScale = 1;
-        return;
+      if (!atTop()) {
+        const whole = (section) => TEXT_SCALES.find((s) => fits([section], this.y, s));
+        const scale = whole(next) || whole({ draw: next.draw });
+        // no room for all of it: run it on to the next page only if a fair part of this one is free
+        if (scale || this.y - MARGIN > (pageTop - MARGIN) * 0.3) {
+          put([list.shift()], scale || LONG_TEXT_SCALE);
+          continue;
+        }
+        this.newPage();
       }
-      this.newPage();
+      let count = 1;
+      while (list[count] && !list[count].ownPage && fits(list.slice(0, count + 1), pageTop, small)) count++;
+      const group = list.splice(0, count);
+      put(group, TEXT_SCALES.find((s) => fits(group, pageTop, s)));
     }
-    let best = null;
-    for (const scale of FILL_SCALES) {
-      this.textScale = scale;
-      const run = this.simulateCard(draw, pageTop);
-      const fits = run.endY - reserve >= MARGIN - 14;
-      if (fits && run.pages === 0) {
-        best = { scale };
-        break;
-      }
-      const score = fits ? pageTop - run.endY : 0;
-      if (!best || score > best.score) best = { scale, score };
-    }
-    this.textScale = best.scale;
-    this.card(draw);
     this.textScale = 1;
+    this.side = undefined;
   }
   ensureSpace(height) {
     if (this.y - height >= MARGIN) return;
     this.newPage();
+  }
+  smallHeading(text) {
+    this.ensureSpace(110); // stays with the short paragraph under it
+    this.label = text;
+    (this.toc = this.toc || []).push({ title: text, kicker: "", page: this.page, pageIndex: this.pageLabels.length - 1, y: this.y + 20 });
+    this.page.drawText(text, { x: this.x, y: this.y - 6, size: 14, font: this.boldFont, color: ACCENT });
+    this.y -= 24;
   }
   heading(text, size = 18, opts = {}) {
     // a title never sits at the bottom of a page without some content under it
@@ -559,13 +554,13 @@ class Cursor {
       if (n > 4 && left === 3 && this.y - 3 * lineHeight < MARGIN) this.newPage();
       this.drawLine(l, size, lineHeight);
     });
-    this.y -= 13;
+    this.y -= this.side ? 9 : 13;
   }
   /* AI-written sections come back as one string with blank lines between paragraphs
      (the prompt asks for that). paragraph() alone would collapse those -- it only
      wraps on word boundaries -- so this splits on blank lines first and renders each
      paragraph separately, with its own trailing gap, instead of one dense block. */
-  sectionText(text, size = 15.5 * (this.textScale || 1), lineHeight = 23 * (this.textScale || 1)) {
+  sectionText(text, size = 15.5 * (this.textScale || 1), lineHeight = this.side ? size * 1.37 : 23) {
     if (this.columnText) {
       this.sectionColumns(text, size, lineHeight);
       return;
@@ -585,7 +580,7 @@ class Cursor {
      quick-reference island above the prose rather than part of it -- the
      per-planet sign/degree/house/aspect line, the stellium callout, and
      house-occupant lines all use this instead of a plain paragraph. */
-  boldDataLine(text, size = 14 * (this.textScale || 1), lineHeight = 19 * (this.textScale || 1)) {
+  boldDataLine(text, size = 14 * (this.textScale || 1), lineHeight = this.side ? size * 1.28 : 19) {
     const indent = 14;
     const maxWidth = this.width - indent;
     const words = String(text || "").split(/\s+/).filter(Boolean);
@@ -1045,15 +1040,15 @@ export async function buildReadingPdf(payload, interpretation) {
     drawTropicalComparisonTable(cursor, payload);
     cursor.spacer(16);
     cursor.sectionText(sections.tropicalDifferential);
-  }, { ownPage: true });
+  }, { ownPage: true, scale: 0.82 });
 
   cursor.fillCard(() => {
     cursor.heading("Integrated Synthesis", 18, { kicker: "SECTION 23" });
     cursor.sectionText(sections.integratedSynthesis);
-  }, { reserve: 170 }); // the short disclaimer goes under it
+  }, { reserve: 135 }); // the short disclaimer goes under it
   cursor.drawWaitingCards();
 
-  drawDisclaimer(cursor);
+  drawDisclaimer(cursor, true);
 
   drawTableOfContents(doc, cursor, tocPage);
   drawRunningHeaders(doc, cursor);
@@ -1365,7 +1360,7 @@ function drawLabeledWheel(cursor, payload, png) {
   const size = 9;
   const line = 10;
   const font = cursor.boldFont;
-  const targets = wheelTargets(payload.points || []).map((t) => {
+  const targets = wheelTargets(payload.points || [], payload.wheelShift).map((t) => {
     const words = t.name.split(" ");
     const tx = left + t.x * w;
     let lines = words.length < 2 ? [t.name] : [words.slice(0, -1).join(" "), words[words.length - 1]];
@@ -1432,7 +1427,7 @@ function gridRow(cursor, x, top, widths, cells, { height, size = 12, fill, glyph
   });
   return top - height;
 }
-const pointGlyph = (key) => POINT_GLYPH[key] || (key === "Ascendant" ? "As" : key === "MC" ? "Mc" : "");
+const pointGlyph = (key) => POINT_GLYPH[key] || (key === "Ascendant" ? "As" : key === "MC" ? "Mc" : key === "IC" ? "Ic" : "");
 
 /* The planet list: symbol, name, sign, degree, house (in the wheel's house
    colors) and a red Rx under "Retrograde". */
@@ -1514,39 +1509,58 @@ function drawAspectsTable(cursor, payload) {
 
   if (!types.length) return;
 
-  // Always its own page, never sharing with the planets. Rows tighten a little
-  // so the whole list fits on that one page; a very long list still continues.
+  // Starts its own page, never sharing with the planets. Under each pair is one
+  // sentence on what it means, so the list runs over as many pages as it needs.
   cursor.newPage();
   cursor.heading("Your Aspects", 20);
-  const total = (payload.aspects || []).length;
   const GAP = 8;
   const colorByName = buildPointColorByName(payload);
-  const keyByName = Object.fromEntries((payload.points || []).map((p) => [p.name, p.key]));
-  const widths = [148, 148, 52];
+  const keyByName = { "Imum Coeli": "IC", ...Object.fromEntries((payload.points || []).map((p) => [p.name, p.key])) };
+  const widths = [170, 170, 52];
+  const wide = widths[0] + widths[1] + widths[2];
+  const height = 19;
+  const size = 12; // the sentence
+  const line = 14.5;
+  const x = CHART_MARGIN;
   let top = cursor.y + 12;
-  const height = Math.max(17, Math.min(24, (top - MARGIN + 4 - (types.length - 1) * GAP) / (total + types.length)));
-  const size = height >= 20 ? 12.5 : 12;
   const title = (type, more) => {
     const text = `${type === "Quincunx" ? "Quincunxes" : `${type}s`}${more ? ", continued" : ""}`;
-    top = gridRow(cursor, cursor.x, top, [296, 52], [{ text, color: colorForAspect(type), size: 13.5 }, { text: "Orb", align: "center", size: 10.5 }], { height, fill: GRID_HEAD });
+    top = gridRow(cursor, x, top, [wide - 52, 52], [{ text, color: colorForAspect(type), size: 13.5 }, { text: "Orb", align: "center", size: 10.5 }], { height: 21, fill: GRID_HEAD });
   };
   const nextPage = () => {
     cursor.newPage();
     cursor.heading("Your Aspects \u2013 continued", 16, { toc: false });
     top = cursor.y + 12;
   };
+  const wrap = (text) => {
+    const lines = [""];
+    text.split(" ").forEach((word) => {
+      const longer = lines[lines.length - 1] ? `${lines[lines.length - 1]} ${word}` : word;
+      if (cursor.font.widthOfTextAtSize(longer, size) > wide - 16) lines.push(word);
+      else lines[lines.length - 1] = longer;
+    });
+    return lines;
+  };
   types.forEach((type, n) => {
     const list = groups.get(type).sort((a, b) => Number(a.orb) - Number(b.orb));
+    const rows = list.map((a, i) => ({ a, lines: wrap(aspectMeaning(a, i)) }));
+    const tall = ({ lines }) => height + lines.length * line + 7;
     if (n) top -= GAP;
-    if (top - Math.min(3, list.length + 1) * height < MARGIN - 6) nextPage(); // a title never sits alone at the bottom
+    if (top - 21 - tall(rows[0]) < MARGIN - 6) nextPage(); // a title never sits alone at the bottom
     title(type);
-    list.forEach((a, i) => {
-      if (top - height < MARGIN - 6) {
+    rows.forEach((row, i) => {
+      if (top - tall(row) < MARGIN - 6) {
         nextPage();
         title(type, true);
       }
+      const { a, lines } = row;
+      const fill = i % 2 ? BOX_BG : PAGE_BG;
       const point = (name) => ({ glyph: pointGlyph(keyByName[name]), text: name, color: colorByName[name] || INK });
-      top = gridRow(cursor, cursor.x, top, widths, [point(a.point1), point(a.point2), { text: `${a.orb}\u00b0`, align: "center", bold: false }], { height, size, fill: i % 2 ? BOX_BG : PAGE_BG });
+      top = gridRow(cursor, x, top, widths, [point(a.point1), point(a.point2), { text: `${a.orb}\u00b0`, align: "center", bold: false }], { height, size: 12.5, fill });
+      const under = lines.length * line + 7;
+      gridRow(cursor, x, top, [wide], [{ text: "" }], { height: under, fill });
+      lines.forEach((text, k) => cursor.page.drawText(text, { x: x + 8, y: top - 14 - k * line, size, font: cursor.font, color: INK }));
+      top -= under;
     });
   });
   cursor.y = top - 22;
@@ -1563,7 +1577,7 @@ function drawTropicalComparisonTable(cursor, payload) {
   const signs = points.filter((p) => p.trueSky.constellation !== p.tropical.sign).length;
   const houses = asc ? points.filter((p) => house12(p) !== Number(p.house)).length : 0;
   cursor.boldDataLine(`Changed: ${signs} of ${points.length} signs${asc ? `, ${houses} of ${points.length} houses` : ""}`);
-  const height = 22;
+  const height = 20;
   cursor.ensureSpace((points.length + 2) * height + 10);
 
   // boxes run wider than the card so both charts fit side by side
@@ -1603,17 +1617,18 @@ function drawTropicalComparisonTable(cursor, payload) {
   cursor.y = top - 24;
 }
 
-function drawDisclaimer(cursor) {
+function drawDisclaimer(cursor, small = false) {
   cursor.spacer(6);
-  cursor.ensureSpace(150); // keep the title and its short paragraph on one page
-  cursor.heading("Framework & Disclaimer", 17);
+  if (!small) cursor.ensureSpace(150); // keep the title and its short paragraph on one page
+  if (small) cursor.smallHeading("Framework & Disclaimer");
+  else cursor.heading("Framework & Disclaimer", 17);
   cursor.paragraph(
     "Star Chart 13 calculates placements against the real astronomical positions of the 13 constellations " +
       "the ecliptic actually passes through (including Ophiuchus), verified against astronomy references " +
       "such as Sky Map and Stellarium — that part is astronomical fact. The interpretations in this reading " +
       "are an astrological framework applied to those facts, offered for reflection and entertainment purposes.",
-    12,
-    17
+    small ? 11 : 12,
+    small ? 15 : 17
   );
 }
 

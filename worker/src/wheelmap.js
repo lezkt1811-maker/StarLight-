@@ -2,7 +2,10 @@
    index.html with fixed proportions, so the same math gives the same spots here.
    If SC13_WHEEL_DEFAULTS, packAnglesOnRing() or the label positions in draw()
    ever change there, change them here too. Everything is a share of the picture's width. */
-const S = { wheelSize: 0.34, planetDistanceSides: 0.101, planetDistanceTopBottom: 0.09, planetSpacing: 10, planetMaxShift: 10, planetDegreeSize: 0.0275, planetDegreeGap: 0.008, ascMcLabelGap: 0.047 };
+const S = { wheelSize: 0.34, planetDistanceSides: 0.101, planetDistanceTopBottom: 0.09, planetSpacing: 10, planetDegreeSize: 0.0275, planetDegreeGap: 0.008, ascMcLabelGap: 0.047 };
+// how far a crowded symbol may slide: 28 now, 10 in wheel pictures made before orders carried wheelShift
+export const WHEEL_SHIFT = 28;
+const OLD_WHEEL_SHIFT = 10;
 const mod = (x) => ((x % 360) + 360) % 360;
 
 function packAnglesOnRing(cwAngles, minSepDeg, maxDriftDeg, forbiddenZones) {
@@ -53,21 +56,21 @@ function packAnglesOnRing(cwAngles, minSepDeg, maxDriftDeg, forbiddenZones) {
 const cwFrom = (asc) => (p) => mod(p.longitude - asc.longitude);
 
 /** Every symbol with its true place (cw) and where it is drawn after crowded ones are nudged apart (disp). */
-export function symbolSpots(points, asc, mc) {
+export function symbolSpots(points, asc, mc, shift = WHEEL_SHIFT) {
   const cwOf = cwFrom(asc);
   const sorted = points.filter((p) => !["Ascendant", "MC", "IC"].includes(p.key)).sort((a, b) => cwOf(a) - cwOf(b));
-  const packed = packAnglesOnRing(sorted.map(cwOf), S.planetSpacing, S.planetMaxShift, [{ center: 0, halfWidth: 14 }, { center: cwOf(mc), halfWidth: 14 }]);
+  const packed = packAnglesOnRing(sorted.map(cwOf), S.planetSpacing, shift, [{ center: 0, halfWidth: 14 }, { center: cwOf(mc), halfWidth: 14 }]);
   return sorted.map((p, i) => ({ p, cw: cwOf(p), disp: packed[i] }));
 }
 
 /** [{ key, name, side (-1 left, 1 right), x, y }]: the outside edge of each symbol and its degree. */
-export function wheelTargets(points) {
+export function wheelTargets(points, shift = OLD_WHEEL_SHIFT) {
   const asc = points.find((p) => p.key === "Ascendant");
   const mc = points.find((p) => p.key === "MC");
   if (!asc || !mc) return [];
   const angle = (cw) => Math.PI - (cw * Math.PI) / 180;
   const cwOf = cwFrom(asc);
-  const out = symbolSpots(points, asc, mc).map(({ p, disp }) => {
+  const out = symbolSpots(points, asc, mc, shift).map(({ p, disp }) => {
     const c = Math.cos(angle(disp));
     const s = Math.sin(angle(disp));
     const x = 0.5 + c * (S.wheelSize + S.planetDistanceSides);
