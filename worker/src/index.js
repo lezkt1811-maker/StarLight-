@@ -1,4 +1,5 @@
 import { countEvent, readStats } from "./stats.js";
+import { requestCode, verifyCode, signOut, me, allowChart, saveChart, deleteSaved, useIncludedReading, isAccountCheckout, applyAccountCheckout, applySubscriptionEvent, accountTotals } from "./accounts.js";
 import { buildReadingPdf, buildMiniReadingPdf } from "./pdf.js";
 import { generateInterpretation, generateMiniInterpretation } from "./interpret.js";
 import { sendReadingEmail, sendHoldingEmail, notifyOwner } from "./email.js";
@@ -68,6 +69,19 @@ export default {
       return handlePrepare(request, env);
     }
 
+    const ACCOUNT_ROUTES = {
+      "/acct/code": (b) => requestCode(env, b, request.headers.get("CF-Connecting-IP") || ""),
+      "/acct/verify": (b) => verifyCode(env, b),
+      "/acct/signout": (b) => signOut(env, b),
+      "/acct/me": (b) => me(env, b),
+      "/acct/save": (b) => saveChart(env, b),
+      "/acct/unsave": (b) => deleteSaved(env, b),
+      "/chart/allow": (b) => allowChart(env, b),
+    };
+    if (ACCOUNT_ROUTES[url.pathname] && request.method === "POST") {
+      return handleAccountRoute(request, env, ctx, url.pathname, ACCOUNT_ROUTES[url.pathname]);
+    }
+
     if (url.pathname === "/count" && request.method === "POST") {
       return handleCount(request, env, ctx);
     }
@@ -112,6 +126,30 @@ export default {
   },
 };
 
+/* JSON in, JSON out, for the account routes (accounts.js). Errors never leak internals. */
+async function handleAccountRoute(request, env, ctx, path, fn) {
+  const headers = { ...corsHeaders(env, request), "Content-Type": "application/json" };
+  let body = {};
+  try { body = (await request.json()) || {}; } catch (e) {
+    return new Response(JSON.stringify({ error: "Invalid JSON body" }), { status: 400, headers });
+  }
+  try {
+    const [status, out] = await fn(body);
+    if (path === "/chart/allow") {
+      const ev = status === 402 ? "paywall" : out && out.via === "free" ? "free_chart" : null;
+      if (ev) { const w = countEvent(env, ev); if (ctx && ctx.waitUntil) ctx.waitUntil(w); else await w; }
+    }
+    return new Response(JSON.stringify(out), { status, headers });
+  } catch (err) {
+    console.error(JSON.stringify({ account: "error", path, error: err.message }));
+    if (path === "/chart/allow") {
+      // Never lock someone out of a chart because of our own outage.
+      return new Response(JSON.stringify({ ok: true, via: "outage" }), { status: 200, headers });
+    }
+    return new Response(JSON.stringify({ error: "Something went wrong on our side. Please try again in a minute." }), { status: 500, headers });
+  }
+}
+
 /* Called by the browser right before it opens the Stripe Payment Link. Stores the
    already-computed chart data (the browser did the astronomy math — this worker
    never recalculates it) under a short-lived order id, which we pass to Stripe as
@@ -128,6 +166,22 @@ async function handlePrepare(request, env) {
   }
   if (!payload || !VALID_SCHEMAS.includes(payload.schema) || !Array.isArray(payload.points) || !payload.points.length) {
     return new Response(JSON.stringify({ error: "Unrecognized or empty report payload — generate your chart first." }), { status: 400, headers });
+  }
+
+  // Unlimited members get full readings included (up to READINGS_PER_MONTH a month):
+  // no Stripe checkout, the order goes straight to PAID for the sweep to write and email.
+  const memberToken = payload.accountToken;
+  delete payload.accountToken;
+  if (memberToken) {
+    const included = await useIncludedReading(env, memberToken);
+    if (included.error) return new Response(JSON.stringify({ error: included.error, limit: !!included.limit }), { status: 402, headers });
+    if (included.email) {
+      const orderId = crypto.randomUUID();
+      const order = await createOrder(env, orderId, payload);
+      await setStatus(env, order, STATUS.PAID, { customerEmail: included.email, stripeSessionId: `member_${orderId}`, note: "Included with Unlimited" });
+      await countEvent(env, "buy");
+      return new Response(JSON.stringify({ orderId, included: true, statusId: `member_${orderId}` }), { status: 200, headers });
+    }
   }
 
   const orderId = crypto.randomUUID();
@@ -354,7 +408,9 @@ async function handleAdminLog(url, env) {
   const visibleOrders = showAll || !ownEmail ? orders : orders.filter((o) => (o.customerEmail || "").toLowerCase() !== ownEmail);
 
   const stats = await readStats(env, 45);
-  return new Response(renderAdminLogHtml(visibleOrders, token, { showAll, hiddenCount, hasOwnEmail: !!ownEmail, stats }), {
+  let accounts = null;
+  try { accounts = await accountTotals(env); } catch (e) {}
+  return new Response(renderAdminLogHtml(visibleOrders, token, { showAll, hiddenCount, hasOwnEmail: !!ownEmail, stats, accounts }), {
     status: 200,
     headers: { "Content-Type": "text/html; charset=utf-8" },
   });
@@ -409,10 +465,10 @@ function humanizeSectionKey(key) {
 }
 
 function renderAdminLogHtml(orders, token, viewState = {}) {
-  const { showAll = false, hiddenCount = 0, hasOwnEmail = false, stats = [] } = viewState;
-  const statRows = stats.map((d) => `<tr><td>${escapeHtml(d.date)}</td><td>${d.visit || 0}</td><td>${d.chart || 0}</td><td>${d.offer_click || 0}</td><td>${d.buy || 0}</td></tr>`).join("");
+  const { showAll = false, hiddenCount = 0, hasOwnEmail = false, stats = [], accounts = null } = viewState;
+  const statRows = stats.map((d) => `<tr><td>${escapeHtml(d.date)}</td><td>${d.visit || 0}</td><td>${d.chart || 0}</td><td>${d.offer_click || 0}</td><td>${d.buy || 0}</td><td>${d.paywall || 0}</td><td>${d.chart_credit || 0}</td><td>${d.sub_start || 0}</td></tr>`).join("");
   const sum = (k) => stats.slice(0, 7).reduce((s, d) => s + (d[k] || 0), 0);
-  const statsHtml = stats.length ? `<details class="order" open><summary><span class="on">Visitors &amp; charts</span><span class="od">last 7 days: ${sum("visit")} visits &middot; ${sum("chart")} charts &middot; ${sum("offer_click")} reading-button taps &middot; ${sum("buy")} went to checkout</span></summary><div class="order-body"><table class="pts"><tr><th>Day</th><th>Visits</th><th>Charts made</th><th>$25 button taps</th><th>Went to checkout</th></tr>${statRows}</table><div class="meta">Counts only, no personal info. Counting started when this was added, so earlier days are 0. Your own visits count too.</div></div></details>` : "";
+  const statsHtml = stats.length ? `<details class="order" open><summary><span class="on">Visitors &amp; charts</span><span class="od">last 7 days: ${sum("visit")} visits &middot; ${sum("chart")} charts &middot; ${sum("offer_click")} reading-button taps &middot; ${sum("buy")} went to checkout</span></summary><div class="order-body"><table class="pts"><tr><th>Day</th><th>Visits</th><th>Charts made</th><th>$25 button taps</th><th>Went to checkout</th><th>Hit the free limit</th><th>$2.99 charts</th><th>New Unlimited</th></tr>${statRows}</table>${accounts ? `<div class="meta">Accounts: ${accounts.users} &middot; Active Unlimited members: ${accounts.unlimited} &middot; $2.99 charts bought (all time): ${accounts.chartsBought}</div>` : ""}<div class="meta">Counts only, no personal info. Counting started when this was added, so earlier days are 0. Your own visits count too.</div></div></details>` : "";
   const rows = orders.map((o) => {
     const c = o.payload?.customer || {};
     const attr = o.payload?.attribution || {};
@@ -551,9 +607,33 @@ async function handleWebhook(request, env, ctx) {
 
   const base = { eventId: event.id, type: event.type };
 
+  if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
+    try {
+      const outcome = await applySubscriptionEvent(env, event);
+      logWebhook(outcome, base);
+      return new Response(outcome, { status: 200 });
+    } catch (err) {
+      console.error(JSON.stringify({ webhook: "error", ...base, error: err.message }));
+      return new Response("Temporary error, please retry", { status: 500 });
+    }
+  }
+
   if (event.type !== "checkout.session.completed" && event.type !== "checkout.session.async_payment_succeeded") {
     logWebhook("ignored_event_type", base);
     return new Response("ignored", { status: 200 });
+  }
+
+  // $2.99 extra-chart and $9/month Unlimited checkouts: credit the account, never an order.
+  if (isAccountCheckout(env, event.data?.object)) {
+    try {
+      const outcome = await applyAccountCheckout(env, event.data.object);
+      if (outcome === "chart_credit_added" || outcome === "subscription_started") await countEvent(env, outcome === "chart_credit_added" ? "chart_credit" : "sub_start");
+      logWebhook(outcome, { ...base, sessionId: event.data.object.id });
+      return new Response(outcome, { status: 200 });
+    } catch (err) {
+      console.error(JSON.stringify({ webhook: "error", ...base, error: err.message }));
+      return new Response("Temporary error, please retry", { status: 500 });
+    }
   }
 
   // Event-level de-duplication: Stripe redelivers the same event id when it didn't

@@ -27,6 +27,12 @@ CLAUDE_MODEL = "claude-sonnet-5-5"
 # "missing" chart. (The old $7 placement-reading link was deactivated in Stripe.)
 READING_PAYMENT_LINKS = "plink_1UHYOZQ1tFBd6R1zguEHqCOy"
 
+# Accounts (see src/accounts.js). Stripe Payment Link ids, not secrets: the $2.99 extra
+# chart and the $9/month Unlimited plan. OWNER_EMAILS get Unlimited for free (testing).
+CHART_PAYMENT_LINK = "plink_1UtAJzQ1tFBd6R1zCBOYeRo3"
+SUB_PAYMENT_LINK = "plink_1UtAK2Q1tFBd6R1zSbBGkjWG"
+OWNER_EMAILS = "katythomas96@yahoo.com,lezkt1811@gmail.com"
+
 # Your own cell phone, in E.164 format (e.g. +18165551234) -- this is where the text
 # alert goes when an order needs manual attention. REPLACE this before it'll work.
 OWNER_PHONE = "REPLACE_WITH_YOUR_PHONE_NUMBER"

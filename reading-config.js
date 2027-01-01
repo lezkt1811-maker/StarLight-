@@ -16,6 +16,12 @@ const READING_SALES_CONFIG = {
   // Stripe Payment Link for the $25 detailed reading purchase button.
   stripePaymentUrl: "https://buy.stripe.com/bJedRb8Yk78ycSsgWOgjC00",
 
+  // After the 1 free chart: $2.99 per extra chart, or $9/month Unlimited (worker/src/accounts.js).
+  chartPaymentUrl: "https://buy.stripe.com/8x28wR0rOakKf0AfSKgjC03",
+  subscriptionPaymentUrl: "https://buy.stripe.com/6oUaEZ6Qc0Ka2dO4a2gjC04",
+  // Stripe's customer page where Unlimited members cancel or change their card.
+  subscriptionPortalUrl: "https://billing.stripe.com/p/login/bJedRb8Yk78ycSsgWOgjC00",
+
   // Base URL of the Cloudflare Worker (see /worker) that stores the chart data before
   // checkout and emails the finished PDF after Stripe confirms payment.
   fulfillmentApiBase: "https://starchart13-fulfillment.lezkt1811.workers.dev",

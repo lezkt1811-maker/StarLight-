@@ -7,7 +7,7 @@
    are never affected by it. Increments are read-modify-write, so two hits in the
    same instant can occasionally count as one; fine for a rough daily trend. */
 
-export const STAT_EVENTS = ["visit", "chart", "offer_click", "buy"];
+export const STAT_EVENTS = ["visit", "chart", "offer_click", "buy", "free_chart", "paywall", "chart_credit", "sub_start"];
 const DAILY_WRITE_CAP = 400;
 const STAT_TTL_SECONDS = 60 * 60 * 24 * 400;
 
