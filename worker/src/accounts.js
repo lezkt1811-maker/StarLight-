@@ -3,7 +3,7 @@
    Pricing (owner's decision, Jan 2027):
      - 1 free chart per person, no sign-up for that first one.
      - After that: $2.99 per extra chart, or $9/month Unlimited (unlimited charts,
-       up to READINGS_PER_MONTH full PDF readings a month, saved charts).
+       unlimited full PDF readings, saved charts).
      - The $25 one-time Full Reading is unchanged.
 
    How a chart is "allowed": the browser still does all the astronomy math (this worker
@@ -28,7 +28,6 @@
 
 import { fetchWithTimeout } from "./http.js";
 
-export const READINGS_PER_MONTH = 10;
 const TOKEN_TTL = 60 * 60 * 24 * 180;
 const CODE_TTL_MS = 15 * 60 * 1000;
 const CODE_MAX_TRIES = 5;
@@ -118,7 +117,7 @@ export function summary(env, user) {
     subStatus: user.sub ? user.sub.status : null,
     credits: user.credits || 0,
     freeUsed: !!user.freeUsed,
-    readingsLeft: isUnlimited(env, user) ? Math.max(0, READINGS_PER_MONTH - used) : 0,
+    readingsThisMonth: used,
     saved: user.saved || [],
     id: user.id,
   };
@@ -270,16 +269,13 @@ export async function deleteSaved(env, body) {
   return [200, { account: summary(env, user) }];
 }
 
-/* A full reading included with Unlimited. Returns the account email to deliver to, or an
-   error for the page to show. Counts against the monthly allowance. */
+/* A full reading included with Unlimited (no limit; the monthly count is kept only so the
+   owner can see usage). Returns the account email to deliver to. */
 export async function useIncludedReading(env, token) {
   const user = await userFromToken(env, token);
   if (!user || !isUnlimited(env, user)) return { error: null };
   const month = monthNow();
   if (!user.readings || user.readings.month !== month) user.readings = { month, n: 0 };
-  if (user.readings.n >= READINGS_PER_MONTH && !ownerEmails(env).includes(user.email)) {
-    return { error: `You've used all ${READINGS_PER_MONTH} readings included this month. They reset on the 1st, or you can buy this one for $25.`, limit: true };
-  }
   user.readings.n += 1;
   await putUser(env, user);
   return { email: user.email };

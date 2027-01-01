@@ -168,7 +168,7 @@ async function handlePrepare(request, env) {
     return new Response(JSON.stringify({ error: "Unrecognized or empty report payload — generate your chart first." }), { status: 400, headers });
   }
 
-  // Unlimited members get full readings included (up to READINGS_PER_MONTH a month):
+  // Unlimited members get full readings included, as many as they like:
   // no Stripe checkout, the order goes straight to PAID for the sweep to write and email.
   const memberToken = payload.accountToken;
   delete payload.accountToken;
