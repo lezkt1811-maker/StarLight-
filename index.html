@@ -434,6 +434,14 @@ body.sc13-nochart #resurrection, body.sc13-nochart .wheel-card, body.sc13-nochar
 /* the board: Lilith in the middle, everything else around her */
 .sc13-nav .sc13-nav-brand{font-size:19px;text-shadow:0 0 8px #00F0FF,0 0 20px #B300FF;}
 .sc13-logo-big{display:block;width:calc(100% - 20px);max-width:640px;height:auto;margin:22px auto 6px;border-radius:18px;box-shadow:0 0 18px rgba(0,240,255,.6),0 0 44px rgba(179,0,255,.55);}
+.sc13-hero2{display:flex;align-items:center;gap:12px;max-width:760px;margin:0 auto;padding:12px 14px 4px;}
+.sc13-hero2-fig{flex:0 0 132px;position:relative;display:block;border-radius:50%;box-shadow:0 0 22px rgba(0,240,255,.35);text-decoration:none;}
+.sc13-hero2-fig img{display:block;width:100%;height:auto;border-radius:50%;}
+.sc13-hero2-fig span{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);background:#FFD700;color:#000;font:800 10px Raleway,sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px;white-space:nowrap;}
+.sc13-hero2-h{font-family:Raleway,sans-serif;font-weight:800;font-size:21px;line-height:1.2;color:#fff;margin:0 0 6px;}
+.sc13-hero2-h em{font-style:normal;color:#78FAFF;}
+.sc13-hero2-txt p{font-family:Raleway,sans-serif;font-size:14px;line-height:1.4;color:rgba(236,240,255,.9);margin:0;}
+@media(min-width:760px){.sc13-hero2{gap:28px;padding:26px 16px 8px;}.sc13-hero2-fig{flex-basis:230px;}.sc13-hero2-h{font-size:32px;}.sc13-hero2-txt p{font-size:17px;}}
 .sc13-board{display:grid;grid-template-columns:92px minmax(0,1fr) 92px;gap:8px;max-width:1120px;margin:0 auto;padding:10px 8px 2px;}
 .sc13-side{display:grid;grid-auto-rows:1fr;gap:8px;}
 .sc13-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2px;padding:7px 3px;border-radius:12px;border:1px solid var(--c);text-decoration:none;color:#fff;background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--c) 38%,transparent),rgba(0,0,0,.82) 75%);box-shadow:0 0 10px color-mix(in srgb,var(--c) 60%,transparent),inset 0 0 14px color-mix(in srgb,var(--c) 22%,transparent);}
@@ -536,37 +544,11 @@ document.addEventListener("DOMContentLoaded", function(){
   </nav>
   <a class="sc13-nav-cta" href="#sc13BirthForm">GET MY FREE CHART</a>
 </header>
-<section class="sc13-board" aria-label="Explore Star Chart 13">
-  <nav class="sc13-side" aria-label="Charts">
-    <a class="sc13-tile" style="--c:#00F0FF" href="#sc13BirthForm" data-go="chart"><i aria-hidden="true">&#10024;</i><b>Free Chart</b><span>Your real 13 signs</span></a>
-    <a class="sc13-tile" style="--c:#3d8bff" href="#sc13Tools" data-board="sky"><i aria-hidden="true">&#127769;</i><b>Sky Now</b><span>Every planet, live</span></a>
-    <a class="sc13-tile" style="--c:#39ff9c" href="#sc13Tools" data-board="compare"><i aria-hidden="true">&#128260;</i><b>12 vs 13</b><span>Compare your charts</span></a>
-    <a class="sc13-tile" style="--c:#8f7bff" href="ophiuchus-birth-dates.html"><i aria-hidden="true">&#128013;</i><b>Ophiuchus</b><span>Is it your sign?</span></a>
-  </nav>
-  <div class="sc13-mid">
-    <a class="sc13-mid-pic" href="https://lezkt1811-maker.github.io/Lilith-ai/public/" data-lilith=""><img src="/images/lilith-center.webp" width="640" height="804" fetchpriority="high" alt="Lilith, with a crescent moon crown and green eyes. Tap to talk to her."></a>
-    <h2>Lilith</h2>
-    <a class="sc13-lil-talk sc13-mid-talk" href="https://lezkt1811-maker.github.io/Lilith-ai/public/" data-lilith="">TALK TO LILITH</a>
-  </div>
-  <nav class="sc13-side" aria-label="Readings and stories">
-    <a class="sc13-tile" style="--c:#ffd700" href="#sc13ReadingProduct" data-go="reading"><i aria-hidden="true">&#128302;</i><b>$25 Reading</b><span>Your full PDF</span></a>
-    <a class="sc13-tile" style="--c:#FF00C8" href="#reclaimedGarden"><i aria-hidden="true">&#127822;</i><b>The Garden</b><span>Lilith and Eve</span></a>
-    <a class="sc13-tile" style="--c:#ff5a36" href="13-house-astrology.html"><i aria-hidden="true">&#127968;</i><b>13th House</b><span>What it holds</span></a>
-    <a class="sc13-tile" style="--c:#c04bff" href="13-sign-astrology.html"><i aria-hidden="true">&#128214;</i><b>The Guide</b><span>Start here</span></a>
-  </nav>
-  <div class="sc13-lil-chips" role="group" aria-label="Ask Lilith">
-    <a href="https://lezkt1811-maker.github.io/Lilith-ai/public/?start=shift" data-lilith="shift">Why did my sign shift?</a>
-    <a href="https://lezkt1811-maker.github.io/Lilith-ai/public/?start=house" data-lilith="house">What&rsquo;s my 13th house?</a>
-    <a href="https://lezkt1811-maker.github.io/Lilith-ai/public/?start=pdf" data-lilith="pdf">What&rsquo;s in the $25 PDF?</a>
-  </div>
-  <p class="sc13-lil-note">Lilith is an AI and can make mistakes. Free to talk to, no sign-up.</p>
-</section>
-<section class="sc13-lil-offer" aria-label="$25 Full Reading">
-  <div class="sc13-lil-offer-in">
-    <h2>$25 Full Reading</h2>
-    <p>A PDF written from your exact placements, houses and aspects, with your Tropical vs. True-Sky comparison and a 13th-house and Ophiuchus breakdown.</p>
-    <a class="sc13-lil-buy" href="/#sc13ReadingProduct" data-go="reading">GET MY $25 READING</a>
-    <p class="sc13-lil-fine">Make your free chart first, then check out with Stripe. One-time payment, no subscription. Emailed to you automatically. AI-written from your chart, not hand-written by a human astrologer. Help: <a href="mailto:katythomas96@yahoo.com">katythomas96@yahoo.com</a></p>
+<section class="sc13-hero2" aria-label="Free 13-sign birth chart">
+  <a class="sc13-hero2-fig" href="#sc13BirthForm" aria-label="Make my free chart"><img src="images/sample-wheel-hero.webp" alt="Example Star Chart 13 birth chart wheel with 13 signs and 13 houses" width="456" height="447" fetchpriority="high"/><span>Example chart</span></a>
+  <div class="sc13-hero2-txt">
+    <div class="sc13-hero2-h">See where the planets <em>really</em> were when you were born</div>
+    <p>Your free birth chart on the 13 real constellations, Ophiuchus included. One minute, no sign-up.</p>
   </div>
 </section>
 <div class="wrap"> <div class="card birth-card" id="sc13BirthForm"> <h1 class="card-title">Create Your True-Sky Birth Chart</h1> <div class="field"> <label for="iName">Your name</label> <input id="iName" class="sc13-big" placeholder="Optional" autocomplete="given-name"/> </div> <div class="field"> <label for="iDate">Birth date</label> <input id="iDate" class="sc13-big" type="date" min="1900-01-01" onchange="syncDateHidden()"/> </div> <div class="field"> <label for="iTimePick" id="birthTimeLabel">Birth time</label> <input id="iTime" type="hidden"/><input id="tHour" type="hidden"/><input id="tMin" type="hidden"/><input id="tAmPm" type="hidden" value=""/> <div class="sc13-timerow"><input id="iTimePick" class="sc13-big" type="time" onchange="sc13TimePicked()" onblur="sc13TimePicked()"/><button type="button" class="sc13-ampm" data-ap="AM" onclick="sc13PickAmPm('AM')">AM</button><button type="button" class="sc13-ampm" data-ap="PM" onclick="sc13PickAmPm('PM')">PM</button></div> <label class="sc13-notime"><input type="checkbox" id="sc13NoTime" onchange="sc13NoTimeToggle()"/> <span>I don&rsquo;t know my exact birth time</span></label> <div id="sc13NoTimeNote" class="sc13-note" style="display:none">No problem. 12:00 AM will be used, so your Rising sign and houses will be approximate. Your planet signs usually stay the same.</div> </div> <div class="field"> <label for="cityInput">Birth location</label> <div class="ac-wrap"> <input id="cityInput" class="sc13-big" placeholder="Start typing your city" autocomplete="off" oninput="citySearch(this.value)" onblur="setTimeout(closeAC,250)" onkeydown="cityInputKeydown(event)"/> <div class="ac-drop" id="acDrop"></div> </div> </div> <input id="iHour" type="hidden"/> <input id="iMin" type="hidden"/> <div style="display:none"> <input id="iLat" type="number" step="0.0001"/> <input id="iLon" type="number" step="0.0001"/> </div> <input id="iTz" type="hidden"/> <div class="chart-btn-wrap" style="margin-top:4px;"> <button type="button" id="btnCalcDraw" onclick="goWithSpin()" class="calc-btn sc13-sparkle-btn" > SHOW ME MY CHART </button><div class="sc13-btn-note">Free. No sign-up.</div> </div>
@@ -788,6 +770,39 @@ document.addEventListener("DOMContentLoaded", function(){
 
 </div>
 
+<section class="sc13-board" aria-label="Explore Star Chart 13">
+  <nav class="sc13-side" aria-label="Charts">
+    <a class="sc13-tile" style="--c:#00F0FF" href="#sc13BirthForm" data-go="chart"><i aria-hidden="true">&#10024;</i><b>Free Chart</b><span>Your real 13 signs</span></a>
+    <a class="sc13-tile" style="--c:#3d8bff" href="#sc13Tools" data-board="sky"><i aria-hidden="true">&#127769;</i><b>Sky Now</b><span>Every planet, live</span></a>
+    <a class="sc13-tile" style="--c:#39ff9c" href="#sc13Tools" data-board="compare"><i aria-hidden="true">&#128260;</i><b>12 vs 13</b><span>Compare your charts</span></a>
+    <a class="sc13-tile" style="--c:#8f7bff" href="ophiuchus-birth-dates.html"><i aria-hidden="true">&#128013;</i><b>Ophiuchus</b><span>Is it your sign?</span></a>
+  </nav>
+  <div class="sc13-mid">
+    <a class="sc13-mid-pic" href="https://lezkt1811-maker.github.io/Lilith-ai/public/" data-lilith=""><img src="/images/lilith-center.webp" width="640" height="804" fetchpriority="high" alt="Lilith, with a crescent moon crown and green eyes. Tap to talk to her."></a>
+    <h2>Lilith</h2>
+    <a class="sc13-lil-talk sc13-mid-talk" href="https://lezkt1811-maker.github.io/Lilith-ai/public/" data-lilith="">TALK TO LILITH</a>
+  </div>
+  <nav class="sc13-side" aria-label="Readings and stories">
+    <a class="sc13-tile" style="--c:#ffd700" href="#sc13ReadingProduct" data-go="reading"><i aria-hidden="true">&#128302;</i><b>$25 Reading</b><span>Your full PDF</span></a>
+    <a class="sc13-tile" style="--c:#FF00C8" href="#reclaimedGarden"><i aria-hidden="true">&#127822;</i><b>The Garden</b><span>Lilith and Eve</span></a>
+    <a class="sc13-tile" style="--c:#ff5a36" href="13-house-astrology.html"><i aria-hidden="true">&#127968;</i><b>13th House</b><span>What it holds</span></a>
+    <a class="sc13-tile" style="--c:#c04bff" href="13-sign-astrology.html"><i aria-hidden="true">&#128214;</i><b>The Guide</b><span>Start here</span></a>
+  </nav>
+  <div class="sc13-lil-chips" role="group" aria-label="Ask Lilith">
+    <a href="https://lezkt1811-maker.github.io/Lilith-ai/public/?start=shift" data-lilith="shift">Why did my sign shift?</a>
+    <a href="https://lezkt1811-maker.github.io/Lilith-ai/public/?start=house" data-lilith="house">What&rsquo;s my 13th house?</a>
+    <a href="https://lezkt1811-maker.github.io/Lilith-ai/public/?start=pdf" data-lilith="pdf">What&rsquo;s in the $25 PDF?</a>
+  </div>
+  <p class="sc13-lil-note">Lilith is an AI and can make mistakes. Free to talk to, no sign-up.</p>
+</section>
+<section class="sc13-lil-offer" aria-label="$25 Full Reading">
+  <div class="sc13-lil-offer-in">
+    <h2>$25 Full Reading</h2>
+    <p>A PDF written from your exact placements, houses and aspects, with your Tropical vs. True-Sky comparison and a 13th-house and Ophiuchus breakdown.</p>
+    <a class="sc13-lil-buy" href="/#sc13ReadingProduct" data-go="reading">GET MY $25 READING</a>
+    <p class="sc13-lil-fine">Make your free chart first, then check out with Stripe. One-time payment, no subscription. Emailed to you automatically. AI-written from your chart, not hand-written by a human astrologer. Help: <a href="mailto:katythomas96@yahoo.com">katythomas96@yahoo.com</a></p>
+  </div>
+</section>
 <section class="sc13-board sc13-board-2" aria-label="More on Star Chart 13">
   <nav class="sc13-side" aria-label="Stories">
     <a class="sc13-tile" style="--c:#FF00C8" href="feminine-intelligence.html"><i aria-hidden="true">&#128367;&#65039;</i><b>Forbidden History</b><span>What women knew</span></a>
