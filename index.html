@@ -1960,21 +1960,14 @@ async function sc13PrepareDetailedReading(){
     // Stash the chart data with the fulfillment worker first — a Stripe Payment Link URL can't
     // carry the full report JSON, so we pass back a short order id as client_reference_id instead.
     // The worker looks the data up again once Stripe's webhook confirms payment.
-    const memberToken = (typeof sc13AccountToken === "function") ? sc13AccountToken() : null;
     const resp = await fetch(READING_SALES_CONFIG.fulfillmentApiBase + "/prepare", {
       method: "POST",
       headers: {"Content-Type":"application/json"},
-      body: JSON.stringify(memberToken ? Object.assign({}, payload, {accountToken: memberToken}) : payload)
+      body: JSON.stringify(payload)
     });
-    if(resp.status === 402){ const lim = await resp.json().catch(function(){ return {}; }); throw new Error(lim.error || "Your included readings are used up for this month."); }
     if(!resp.ok) throw new Error("Could not reach the delivery service (status " + resp.status + ")");
     const prep = await resp.json();
     const orderId = prep.orderId;
-    if(prep.included && prep.statusId){
-      if(msg) msg.innerHTML = '<span style="color:#8dffb0;font-weight:900;">✓ Included with Unlimited. Your reading is being written and will be emailed to you.</span>';
-      window.location.href = "reading-success.html?session_id=" + encodeURIComponent(prep.statusId);
-      return payload;
-    }
     if(!orderId) throw new Error("Delivery service didn't return an order id");
 
     if(msg){
@@ -2243,7 +2236,7 @@ window.addEventListener("DOMContentLoaded", sc13BuildDials);
   </details>
 <details class="sc13-faq-item sc13-panel sc13-panel-q" id="faqFree">
     <summary>Is the chart free?</summary>
-    <p>Your first chart is free, with no sign-up. After that, sign in with your email and choose $2.99 for each extra chart, or Unlimited for $9 a month (unlimited charts, unlimited full PDF readings, saved charts, cancel anytime). Opening a chart you already made is always free. The $25 Full Reading is a single one-time purchase.</p>
+    <p>Your first chart is free, with no sign-up. After that, sign in with your email and choose $2.99 for each extra chart, or Unlimited for $9 a month (unlimited charts and saved charts, cancel anytime). Opening a chart you already made is always free. The $25 Full Reading is a separate one-time purchase, for members too.</p>
   </details>
 <details class="sc13-faq-item sc13-panel sc13-panel-q" id="faqArrive">
     <summary>How do I get my reading after I pay?</summary>
@@ -2359,10 +2352,10 @@ if ('serviceWorker' in navigator) {
       <p>Pick how you&rsquo;d like to keep making charts:</p>
       <div class="sc13-pay-grid">
         <a class="sc13-pay-opt" id="sc13BuyChart" href="#" onclick="return sc13GoBuy('chart')"><b>1 more chart</b><span class="p">$2.99</span><span>One-time payment</span><span class="go">BUY 1 CHART</span></a>
-        <a class="sc13-pay-opt best" id="sc13BuySub" href="#" onclick="return sc13GoBuy('sub')"><i>Best value</i><b>Unlimited</b><span class="p">$9<small>/month</small></span><span>Unlimited charts and unlimited full PDF readings, plus save your charts. Cancel anytime.</span><span class="go">GO UNLIMITED</span></a>
+        <a class="sc13-pay-opt best" id="sc13BuySub" href="#" onclick="return sc13GoBuy('sub')"><i>Best value</i><b>Unlimited</b><span class="p">$9<small>/month</small></span><span>Make as many charts as you want and save them. Cancel anytime.</span><span class="go">GO UNLIMITED</span></a>
       </div>
       <p class="sc13-pay-fine">Opens secure Stripe checkout. Signed in as <b id="sc13PayWho"></b> &middot; <a href="#" onclick="sc13SignOut();return false;">not you?</a></p>
-      <p class="sc13-pay-fine">Want the full meaning of a chart you already made? The $25 Full Reading is still a single one-time purchase.</p>
+      <p class="sc13-pay-fine">Want the full meaning of a chart you already made? The $25 Full Reading is a separate one-time purchase.</p>
     </div>
     <div id="sc13PayMsg" class="sc13-pay-msg" role="status"></div>
   </div>
@@ -2513,22 +2506,7 @@ if ('serviceWorker' in navigator) {
     if(!$("sc13Pay").hidden) openPay("signin");
   };
 
-  function setAcct(acct){ A.acct = acct; renderBar(); relabelReading(); }
-  window.sc13AccountToken = function(){ return A.acct && A.acct.unlimited ? A.tok : null; };
-
-  function relabelReading(){
-    var u = A.acct && A.acct.unlimited;
-    var mid = document.querySelector(".sc13-mid-buy");
-    if(mid){
-      if(!mid.dataset.orig) mid.dataset.orig = mid.textContent;
-      mid.textContent = u ? "GET MY INCLUDED READING" : mid.dataset.orig;
-      var note = mid.nextElementSibling;
-      if(note && note.classList.contains("sc13-btn-note")){
-        if(!note.dataset.orig) note.dataset.orig = note.innerHTML;
-        note.innerHTML = u ? "Included with Unlimited. PDF emailed to " + esc(A.acct.email) + ".<br>AI-written from your chart, not hand-written by a human astrologer." : note.dataset.orig;
-      }
-    }
-  }
+  function setAcct(acct){ A.acct = acct; renderBar(); }
 
   function renderBar(){
     var bar = $("sc13AcctBar"); if(!bar) return;

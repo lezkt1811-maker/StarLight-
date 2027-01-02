@@ -1,5 +1,5 @@
 import { countEvent, readStats } from "./stats.js";
-import { requestCode, verifyCode, signOut, me, allowChart, saveChart, deleteSaved, useIncludedReading, isAccountCheckout, applyAccountCheckout, applySubscriptionEvent, accountTotals } from "./accounts.js";
+import { requestCode, verifyCode, signOut, me, allowChart, saveChart, deleteSaved, isAccountCheckout, applyAccountCheckout, applySubscriptionEvent, accountTotals } from "./accounts.js";
 import { buildReadingPdf, buildMiniReadingPdf } from "./pdf.js";
 import { generateInterpretation, generateMiniInterpretation } from "./interpret.js";
 import { sendReadingEmail, sendHoldingEmail, notifyOwner } from "./email.js";
@@ -168,21 +168,9 @@ async function handlePrepare(request, env) {
     return new Response(JSON.stringify({ error: "Unrecognized or empty report payload — generate your chart first." }), { status: 400, headers });
   }
 
-  // Unlimited members get full readings included, as many as they like:
-  // no Stripe checkout, the order goes straight to PAID for the sweep to write and email.
-  const memberToken = payload.accountToken;
+  // Full readings are always a paid $25 checkout, for members too. Drop any stray
+  // account token a page might send so it never ends up in an order record.
   delete payload.accountToken;
-  if (memberToken) {
-    const included = await useIncludedReading(env, memberToken);
-    if (included.error) return new Response(JSON.stringify({ error: included.error, limit: !!included.limit }), { status: 402, headers });
-    if (included.email) {
-      const orderId = crypto.randomUUID();
-      const order = await createOrder(env, orderId, payload);
-      await setStatus(env, order, STATUS.PAID, { customerEmail: included.email, stripeSessionId: `member_${orderId}`, note: "Included with Unlimited" });
-      await countEvent(env, "buy");
-      return new Response(JSON.stringify({ orderId, included: true, statusId: `member_${orderId}` }), { status: 200, headers });
-    }
-  }
 
   const orderId = crypto.randomUUID();
   await createOrder(env, orderId, payload);

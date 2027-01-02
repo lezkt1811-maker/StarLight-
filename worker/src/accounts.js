@@ -3,7 +3,7 @@
    Pricing (owner's decision, Jan 2027):
      - 1 free chart per person, no sign-up for that first one.
      - After that: $2.99 per extra chart, or $9/month Unlimited (unlimited charts,
-       unlimited full PDF readings, saved charts).
+       saved charts). Full PDF readings are always the $25 purchase.
      - The $25 one-time Full Reading is unchanged.
 
    How a chart is "allowed": the browser still does all the astronomy math (this worker
@@ -108,8 +108,6 @@ function monthNow() {
 
 export function summary(env, user) {
   if (!user) return null;
-  const month = monthNow();
-  const used = user.readings && user.readings.month === month ? user.readings.n : 0;
   return {
     email: user.email,
     unlimited: isUnlimited(env, user),
@@ -117,7 +115,6 @@ export function summary(env, user) {
     subStatus: user.sub ? user.sub.status : null,
     credits: user.credits || 0,
     freeUsed: !!user.freeUsed,
-    readingsThisMonth: used,
     saved: user.saved || [],
     id: user.id,
   };
@@ -267,18 +264,6 @@ export async function deleteSaved(env, body) {
   user.saved = (user.saved || []).filter((s) => s.id !== body.id);
   await putUser(env, user);
   return [200, { account: summary(env, user) }];
-}
-
-/* A full reading included with Unlimited (no limit; the monthly count is kept only so the
-   owner can see usage). Returns the account email to deliver to. */
-export async function useIncludedReading(env, token) {
-  const user = await userFromToken(env, token);
-  if (!user || !isUnlimited(env, user)) return { error: null };
-  const month = monthNow();
-  if (!user.readings || user.readings.month !== month) user.readings = { month, n: 0 };
-  user.readings.n += 1;
-  await putUser(env, user);
-  return { email: user.email };
 }
 
 /* ---- Stripe ---------------------------------------------------------------- */
